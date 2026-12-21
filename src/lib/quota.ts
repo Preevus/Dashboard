@@ -5,6 +5,7 @@ export interface Limit { per: "month" | "day" | "minute"; max: number; reserve: 
 export const FREE_LIMITS: Record<string, Limit> = {
   finimpulse: { per: "month", max: 500, reserve: 20 },
   alphavantage: { per: "day", max: 25, reserve: 1 },
+  eodhd: { per: "day", max: 20, reserve: 2 },
   massive: { per: "minute", max: 5, reserve: 0 },
   finnhub: { per: "minute", max: 60, reserve: 5 },
 };

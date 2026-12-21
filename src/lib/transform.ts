@@ -45,6 +45,16 @@ export function finimpulseQuote(json: unknown): { price: number; change: number;
   return { price, change: num(r.current_price_change), changePct: num(r.current_price_change_percent), prevClose: num(r.regular_market_previous_close) };
 }
 
+/** EODHD /eod/{symbol}?fmt=json. A plain array of { date, open, high, low, close, adjusted_close, volume }. Oldest first. */
+export function eodhdBars(json: unknown): Bar[] {
+  if (!Array.isArray(json)) return [];
+  return (json as Record<string, unknown>[])
+    .filter((r) => typeof r.date === "string")
+    .map((r) => ({ time: r.date as string, open: num(r.open), high: num(r.high), low: num(r.low), close: num(r.close), volume: num(r.volume) }))
+    .filter((b) => [b.open, b.high, b.low, b.close].every(Number.isFinite))
+    .sort((a, b) => a.time.localeCompare(b.time));
+}
+
 /** Finnhub /quote to a flat quote. */
 export function finnhubQuote(json: unknown): { price: number; change: number; changePct: number; prevClose: number } | null {
   const q = json as Record<string, number> | null;

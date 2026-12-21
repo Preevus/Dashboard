@@ -1,0 +1,55 @@
+"use client";
+import { useState } from "react";
+import { Button, FlexLayout, FormField, FormFieldLabel, Input, StackLayout, Text } from "@salt-ds/core";
+import { useVault } from "@/components/Providers";
+import { ErrorBanner, Section } from "@/components/ui";
+import { proxyPost } from "@/lib/client-fetch";
+import { figiRows, type FigiRow } from "@/lib/figi";
+
+const TYPES = ["TICKER", "ID_ISIN", "ID_CUSIP", "ID_SEDOL", "ID_BB_GLOBAL"];
+
+export default function Identifiers() {
+  const { keys } = useVault();
+  const [idType, setIdType] = useState("TICKER");
+  const [value, setValue] = useState("IBM");
+  const [exch, setExch] = useState("US");
+  const [rows, setRows] = useState<FigiRow[] | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+
+  async function look() {
+    setErr(null); setNote(null); setRows(null);
+    try {
+      const job: Record<string, string> = { idType, idValue: value.trim() };
+      if (idType === "TICKER" && exch.trim()) job.exchCode = exch.trim().toUpperCase();
+      const j = await proxyPost("openfigi", "/v3/mapping", [job], keys.openfigi);
+      const r = figiRows(j);
+      setRows(r.rows); setNote(r.note);
+    } catch (e) { setErr((e as Error).message); }
+  }
+
+  return (
+    <StackLayout gap={3}>
+      <Text styleAs="h1" as="h1">Identifiers (OpenFIGI)</Text>
+      <Text color="secondary">Map a ticker, ISIN, CUSIP or SEDOL to its FIGI and listing details. Works without a key at a lower rate limit.</Text>
+      <FlexLayout gap={1} wrap align="end">
+        <FormField><FormFieldLabel>ID type</FormFieldLabel>
+          <select value={idType} onChange={(e) => setIdType(e.target.value)} style={{ height: 32 }}>{TYPES.map((t) => <option key={t}>{t}</option>)}</select>
+        </FormField>
+        <FormField><FormFieldLabel>Value</FormFieldLabel><Input value={value} onChange={(e) => setValue((e.target as HTMLInputElement).value)} /></FormField>
+        {idType === "TICKER" && <FormField><FormFieldLabel>Exchange code</FormFieldLabel><Input value={exch} onChange={(e) => setExch((e.target as HTMLInputElement).value)} /></FormField>}
+        <Button sentiment="accented" disabled={!value.trim()} onClick={look}>Look up</Button>
+      </FlexLayout>
+      <ErrorBanner message={err} />
+      {note && <Text color="secondary">{note}</Text>}
+      {rows && rows.length > 0 && (
+        <Section title="Matches">
+          <table className="data-table">
+            <thead><tr><th>FIGI</th><th>Name</th><th>Ticker</th><th>Exchange</th><th>Type</th><th>Sector</th><th>Composite FIGI</th></tr></thead>
+            <tbody>{rows.map((r) => <tr key={r.figi}><td><code>{r.figi}</code></td><td>{r.name}</td><td>{r.ticker}</td><td>{r.exchCode}</td><td>{r.securityType}</td><td>{r.marketSector}</td><td><code>{r.compositeFIGI}</code></td></tr>)}</tbody>
+          </table>
+        </Section>
+      )}
+    </StackLayout>
+  );
+}

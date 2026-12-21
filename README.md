@@ -20,6 +20,11 @@ Next.js 16 dashboard using the Salt design system (`@salt-ds/core`, `@salt-ds/th
 | Finnhub, Massive, Alpha Vantage | generic proxy `?path=` with your key | your key |
 | CBOE | generic proxy `?path=` (path unverified) | none |
 | yfinance | `services/optimiser` (Cloud Run), last failover tier | server `SERVICE_TOKEN` |
+| US Treasury daily rates | `ust:nominal/10_yr` (also `real`, `bill`, `long_term`, `real_long_term`), straight from home.treasury.gov CSV | none |
+| Bank of England | `boe:IUDBEDR` (any IADB series code), IADB CSV from bankofengland.co.uk. Endpoint pattern follows public client libraries, not tested from the build sandbox | none |
+| EODHD | generic proxy `?path=/eod/IBM.US` with your free token. Free plan: 20 calls a day, 1 year of end of day history. Third bar source | your free token |
+| OpenFIGI | POST `/v3/mapping` only. `/identifiers` page maps tickers, ISIN, CUSIP and SEDOL to FIGI | optional |
+| Bond yield solver | `/bonds`, pure TypeScript in `src/lib/bond.ts`. Yield from price, price from yield, duration, convexity, DV01 | none |
 | FinImpulse | generic proxy `?path=` for GET, plus POST to `/v1/histories` only. Bearer token. Free plan: 500 requests a month, 1 year of daily history | your free token |
 
 Price sources in order: Massive, Alpha Vantage, FinImpulse, then yfinance if the service is configured. Quote sources: Finnhub, Alpha Vantage, FinImpulse, yfinance. Each chart shows a source pill with the attempt trail, and `/audit` lists every attempt.
@@ -35,7 +40,10 @@ Every number is checked against a second, independent source, and the result is 
 | ECB EUR/USD `ecb:EXR/D.USD.EUR.SP00.A` | FRED `DEXUSEU` (Federal Reserve H.10) | 0.5% |
 | Daily bars | the first two of Massive, Alpha Vantage, FinImpulse that answer, closes on the last 60 shared dates | 0.5% |
 | Quotes | the first two of Finnhub, Alpha Vantage, FinImpulse that answer | 1% |
-| ABS, SEC, FINRA, other FRED series | no free independent second source configured, labelled "single source" | n/a |
+| Treasury 10y, 2y and real 10y `ust:` | FRED `DGS10`, `DGS2`, `DFII10` | 0.02 percentage points. Both trace back to Treasury, so this catches transcription and transport errors only |
+| BoE USD per GBP `boe:XUDLUSS` | FRED `DEXUSUK` (Federal Reserve H.10) | 0.5% |
+| Euro area HICP `ecb:ICP/M.U2.N.000000.4.INX` | FRED `CP0000EZ19M086NEST` (Eurostat), as year on year % | 0.2 percentage points |
+| ABS, SEC, FINRA, BoE Bank Rate, other FRED series | no free independent second source configured, labelled "single source" | n/a |
 
 Pairs live in `src/lib/crosscheck.ts`. The FRED IDs were confirmed to exist and be fresh through the FRED connector. `/api/verify?ref=...` returns the series, its pair and the check.
 

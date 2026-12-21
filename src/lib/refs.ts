@@ -5,6 +5,8 @@ import { finraSeries } from "./adapters/finra";
 import { secSeries } from "./adapters/sec";
 import { absSeries } from "./adapters/abs";
 import { ecbSeries } from "./adapters/ecb";
+import { ustSeries } from "./adapters/ust";
+import { boeSeries } from "./adapters/boe";
 
 export const REF_EXAMPLES = {
   fred: "fred:DFF",
@@ -13,6 +15,8 @@ export const REF_EXAMPLES = {
   sec: "sec:AAPL/us-gaap/Assets?freq=Q",
   abs: "abs:CPI/1.10001.10.50.Q",
   ecb: "ecb:EXR/D.USD.EUR.SP00.A",
+  ust: "ust:nominal/10_yr",
+  boe: "boe:IUDBEDR",
 } as const;
 
 export type Parsed =
@@ -20,7 +24,9 @@ export type Parsed =
   | { source: "rba"; table: string; id: string }
   | { source: "finra"; group: string; name: string; measure: string; symbol?: string }
   | { source: "sec"; company: string; taxonomy: string; tag: string; freq: "Q" | "A"; unit?: string }
-  | { source: "abs" | "ecb"; flow: string; key: string };
+  | { source: "abs" | "ecb"; flow: string; key: string }
+  | { source: "ust"; kind: string; tenor: string }
+  | { source: "boe"; code: string };
 
 export function parseRef(raw: string): Parsed {
   const i = raw.indexOf(":");
@@ -51,7 +57,13 @@ export function parseRef(raw: string): Parsed {
     if (!m) throw new SourceError("bad_ref", `${source.toUpperCase()} refs look like ${REF_EXAMPLES[source]}.`, 400);
     return { source, flow: m[1], key: m[2] };
   }
-  throw new SourceError("bad_ref", `Unknown source '${source}'. Series refs support fred, rba, finra, sec, abs and ecb.`, 400);
+  if (source === "ust") {
+    const m = /^([a-z_]+)\/([a-z0-9_]+)$/.exec(loc.toLowerCase());
+    if (!m) throw new SourceError("bad_ref", `Treasury refs look like ${REF_EXAMPLES.ust}.`, 400);
+    return { source, kind: m[1], tenor: m[2] };
+  }
+  if (source === "boe") return { source, code: loc };
+  throw new SourceError("bad_ref", `Unknown source '${source}'. Series refs support fred, rba, finra, sec, abs, ecb, ust and boe.`, 400);
 }
 
 export async function resolveRef(raw: string, key?: string): Promise<Series> {
@@ -61,5 +73,7 @@ export async function resolveRef(raw: string, key?: string): Promise<Series> {
   if (p.source === "finra") return finraSeries(p.group, p.name, p.measure, p.symbol, key);
   if (p.source === "sec") return secSeries(p.company, p.taxonomy, p.tag, p.freq, p.unit);
   if (p.source === "abs") return absSeries(p.flow, p.key);
+  if (p.source === "ust") return ustSeries(p.kind, p.tenor);
+  if (p.source === "boe") return boeSeries(p.code);
   return ecbSeries(p.flow, p.key);
 }

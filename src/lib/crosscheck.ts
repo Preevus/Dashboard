@@ -3,8 +3,9 @@
 import { compareSeries, secondFailed, singleSource, toMonthly, type Check, type Obs, type Tolerance } from "./verify";
 import { resolveRef } from "./refs";
 import { SourceError, type Series } from "./series";
+import { applyMeasure } from "./transform";
 
-interface Pair { a: string; b: string; tol: Tolerance; monthly?: boolean; note: string }
+interface Pair { a: string; b: string; tol: Tolerance; monthly?: boolean; yoy?: boolean; note: string }
 
 export const PAIRS: Pair[] = [
   {
@@ -18,6 +19,26 @@ export const PAIRS: Pair[] = [
   {
     a: "ecb:EXR/D.USD.EUR.SP00.A", b: "fred:DEXUSEU", tol: { rel: 0.005 },
     note: "ECB EUR/USD reference rate against the Federal Reserve H.10 EUR/USD (via FRED). Fixing times differ, so 0.5% is allowed.",
+  },
+  {
+    a: "ust:nominal/10_yr", b: "fred:DGS10", tol: { abs: 0.02 },
+    note: "Treasury daily par yield curve (home.treasury.gov) against FRED DGS10 (Federal Reserve H.15). Both trace back to Treasury, so this catches transcription and transport errors, not a revision at the source.",
+  },
+  {
+    a: "ust:nominal/2_yr", b: "fred:DGS2", tol: { abs: 0.02 },
+    note: "Treasury daily par yield curve against FRED DGS2 (Federal Reserve H.15). Both trace back to Treasury.",
+  },
+  {
+    a: "ust:real/10_yr", b: "fred:DFII10", tol: { abs: 0.02 },
+    note: "Treasury daily real yield curve against FRED DFII10 (Federal Reserve H.15). Both trace back to Treasury.",
+  },
+  {
+    a: "boe:XUDLUSS", b: "fred:DEXUSUK", tol: { rel: 0.005 },
+    note: "Bank of England spot USD per GBP against the Federal Reserve H.10 rate (via FRED). Fixing times differ, so 0.5% is allowed.",
+  },
+  {
+    a: "ecb:ICP/M.U2.N.000000.4.INX", b: "fred:CP0000EZ19M086NEST", tol: { abs: 0.2 }, yoy: true,
+    note: "Euro area HICP from the ECB Data Portal against Eurostat HICP (via FRED), compared as year on year %. Index bases differ and the country set changed over time, so 0.2 percentage points is allowed.",
   },
 ];
 
@@ -51,5 +72,9 @@ export async function verifyRef(ref: string, key?: string): Promise<{ series: Se
   let a = obs(series);
   let b = obs(secondary);
   if (hit.pair.monthly) { a = toMonthly(a); b = toMonthly(b); }
+  if (hit.pair.yoy) {
+    const f = (x: Series) => applyMeasure(x.points, "yoy", x.frequency).map((p) => ({ t: p.date, v: p.value }));
+    a = f(series); b = f(secondary);
+  }
   return { series, secondary, check: compareSeries(series.ref, secondary.ref, a, b, hit.pair.tol, hit.pair.monthly ? 24 : 60, hit.pair.note) };
 }

@@ -15,7 +15,7 @@ export interface Provider {
   enabled: boolean;
   note?: string;
   /** custom adapters (normalised series) live behind ?series=ref */
-  adapter?: "fred" | "rba" | "finra" | "sec" | "abs" | "ecb";
+  adapter?: "fred" | "rba" | "finra" | "sec" | "abs" | "ecb" | "ust" | "boe";
   /** Edge cache seconds for keyless responses (blueprint 7.3). Keyed responses are always private, no-store. */
   ttl: number;
   keyHelp?: string;
@@ -75,6 +75,28 @@ export const PROVIDERS: Record<string, Provider> = {
     ttl: 86400, id: "abs", label: "ABS Data API", hosts: ["data.api.abs.gov.au"], base: "https://data.api.abs.gov.au/rest",
     auth: "none", healthPath: "/dataflow?detail=allstubs", enabled: true, adapter: "abs",
     note: "Keyless SDMX. The separate ABS Indicator API needs a key and is not used.",
+  },
+  ust: {
+    ttl: 1800, id: "ust", label: "US Treasury daily rates", hosts: ["home.treasury.gov"], base: "https://home.treasury.gov",
+    auth: "none", healthPath: "/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/2026/all?type=daily_treasury_yield_curve&field_tdr_date_value=2026&page=&_format=csv", enabled: true, adapter: "ust",
+    note: "Keyless. Daily par yield, real yield, bill, long-term and real long-term curves, straight from home.treasury.gov.",
+  },
+  boe: {
+    ttl: 21600, id: "boe", label: "Bank of England IADB", hosts: ["www.bankofengland.co.uk"], base: "https://www.bankofengland.co.uk",
+    auth: "none", healthPath: "/boeapps/database/_iadb-fromshowcolumns.asp?csv.x=yes&Datefrom=01/Jan/2026&Dateto=now&SeriesCodes=IUDBEDR&CSVF=TN&UsingCodes=Y&VPD=Y&VFD=N", enabled: true, adapter: "boe",
+    note: "Keyless. Statistical Interactive Database CSV. The endpoint pattern follows public client libraries and could not be tested from the build sandbox.",
+  },
+  eodhd: {
+    ttl: 0, id: "eodhd", label: "EODHD", hosts: ["eodhd.com"], base: "https://eodhd.com/api",
+    auth: "query", keyName: "api_token", healthPath: "/eod/IBM.US?fmt=json&order=d", enabled: true,
+    note: "Free plan only: 20 calls a day, 1 year of end of day history. The health check spends one call.",
+    keyHelp: "EODHD API token from the free plan.",
+  },
+  openfigi: {
+    ttl: 0, id: "openfigi", label: "OpenFIGI", hosts: ["api.openfigi.com"], base: "https://api.openfigi.com",
+    auth: "header", keyName: "X-OPENFIGI-APIKEY", healthPath: "/schema", enabled: true, postPaths: ["/v3/mapping"],
+    note: "Free. Works without a key at a lower rate limit (25 requests a minute, 10 jobs per request). A free key raises it.",
+    keyHelp: "Optional OpenFIGI API key.",
   },
   finimpulse: {
     ttl: 0, id: "finimpulse", label: "FinImpulse", hosts: ["api.finimpulse.com"], base: "https://api.finimpulse.com",

@@ -1,4 +1,4 @@
-import { SourceError, finishSeries, upstream, type Series } from "../series";
+import { SourceError, finishSeries, inferFrequency, upstream, type Series } from "../series";
 import { ecbLine } from "../transform";
 import { parseObsDate } from "../freshness";
 
@@ -15,5 +15,5 @@ export async function ecbSeries(flow: string, key: string): Promise<Series> {
   const j = await r.json();
   const line = ecbLine(j);
   const points = line.flatMap((p) => { const d = parseObsDate(p.time); return d ? [{ date: d, value: p.value }] : []; });
-  return finishSeries({ ref: `ecb:${flow}/${key}`, title: `ECB ${flow} ${key}`, citation: CITATION, points });
+  return finishSeries({ ref: `ecb:${flow}/${key}`, title: `ECB ${flow} ${key}`, frequency: inferFrequency(points), citation: CITATION, points });
 }

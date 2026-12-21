@@ -10,6 +10,8 @@ const NAV = [
   { href: "/macro", label: "Macro" },
   { href: "/market-structure", label: "Market structure" },
   { href: "/fundamentals", label: "Fundamentals" },
+  { href: "/bonds", label: "Bonds" },
+  { href: "/identifiers", label: "Identifiers" },
   { href: "/optimiser", label: "Optimiser" },
   { href: "/audit", label: "Audit" },
   { href: "/vault", label: "Vault" },
