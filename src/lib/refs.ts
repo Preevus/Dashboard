@@ -2,17 +2,25 @@ import { SourceError, type Series } from "./series";
 import { fredSeries } from "./adapters/fred";
 import { rbaSeries } from "./adapters/rba";
 import { finraSeries } from "./adapters/finra";
+import { secSeries } from "./adapters/sec";
+import { absSeries } from "./adapters/abs";
+import { ecbSeries } from "./adapters/ecb";
 
 export const REF_EXAMPLES = {
   fred: "fred:DFF",
   rba: "rba:F1/FIRMMCRTD",
   finra: "finra:otcMarket/regShoDaily/short_ratio?symbol=AAPL",
+  sec: "sec:AAPL/us-gaap/Assets?freq=Q",
+  abs: "abs:CPI/1.10001.10.50.Q",
+  ecb: "ecb:EXR/D.USD.EUR.SP00.A",
 } as const;
 
 export type Parsed =
   | { source: "fred"; id: string }
   | { source: "rba"; table: string; id: string }
-  | { source: "finra"; group: string; name: string; measure: string; symbol?: string };
+  | { source: "finra"; group: string; name: string; measure: string; symbol?: string }
+  | { source: "sec"; company: string; taxonomy: string; tag: string; freq: "Q" | "A"; unit?: string }
+  | { source: "abs" | "ecb"; flow: string; key: string };
 
 export function parseRef(raw: string): Parsed {
   const i = raw.indexOf(":");
@@ -31,12 +39,27 @@ export function parseRef(raw: string): Parsed {
     if (!m) throw new SourceError("bad_ref", `FINRA refs look like ${REF_EXAMPLES.finra}.`, 400);
     return { source, group: m[1], name: m[2], measure: m[3], symbol: new URLSearchParams(qs).get("symbol") ?? undefined };
   }
-  throw new SourceError("bad_ref", `Unknown source '${source}'. Series refs support fred, rba and finra.`, 400);
+  if (source === "sec") {
+    const [path, qs = ""] = loc.split("?");
+    const m = /^([^/]+)\/([A-Za-z0-9-]+)\/([A-Za-z0-9_]+)$/.exec(path);
+    if (!m) throw new SourceError("bad_ref", `SEC refs look like ${REF_EXAMPLES.sec}.`, 400);
+    const q = new URLSearchParams(qs);
+    return { source, company: m[1], taxonomy: m[2], tag: m[3], freq: q.get("freq")?.toUpperCase() === "A" ? "A" : "Q", unit: q.get("unit") ?? undefined };
+  }
+  if (source === "abs" || source === "ecb") {
+    const m = /^([^/]+)\/(.+)$/.exec(loc);
+    if (!m) throw new SourceError("bad_ref", `${source.toUpperCase()} refs look like ${REF_EXAMPLES[source]}.`, 400);
+    return { source, flow: m[1], key: m[2] };
+  }
+  throw new SourceError("bad_ref", `Unknown source '${source}'. Series refs support fred, rba, finra, sec, abs and ecb.`, 400);
 }
 
 export async function resolveRef(raw: string, key?: string): Promise<Series> {
   const p = parseRef(raw);
   if (p.source === "fred") return fredSeries(p.id, key);
   if (p.source === "rba") return rbaSeries(p.table, p.id);
-  return finraSeries(p.group, p.name, p.measure, p.symbol, key);
+  if (p.source === "finra") return finraSeries(p.group, p.name, p.measure, p.symbol, key);
+  if (p.source === "sec") return secSeries(p.company, p.taxonomy, p.tag, p.freq, p.unit);
+  if (p.source === "abs") return absSeries(p.flow, p.key);
+  return ecbSeries(p.flow, p.key);
 }

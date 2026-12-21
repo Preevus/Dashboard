@@ -1,0 +1,6 @@
+fastapi>=0.115
+uvicorn[standard]>=0.30
+pandas>=2.2.2
+numpy>=1.26.4
+riskfolio-lib>=7.0
+yfinance>=0.2.50

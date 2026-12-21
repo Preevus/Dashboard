@@ -3,44 +3,33 @@ import { useMemo, useState } from "react";
 import { Button, FlexLayout, FormField, FormFieldLabel, Input, StackLayout, Text } from "@salt-ds/core";
 import { LWChart } from "@/components/LWChart";
 import { useVault } from "@/components/Providers";
-import { ErrorBanner, Section } from "@/components/ui";
-import { proxyFetch } from "@/lib/client-fetch";
-import { alphaVantageBars, alphaVantageQuote, finnhubQuote, massiveBars, sma, toLine, type Bar } from "@/lib/transform";
+import { ErrorBanner, ProvenancePill, Section } from "@/components/ui";
+import { barsChain, quoteChain, withFailover, type Provenance, type Quote } from "@/lib/router";
+import { sma, toLine, type Bar } from "@/lib/transform";
+
+const serviceOn = process.env.NEXT_PUBLIC_SERVICE_ENABLED === "1";
 
 export default function ChartStudio() {
   const { keys } = useVault();
   const [symbol, setSymbol] = useState("IBM");
   const [bars, setBars] = useState<Bar[]>([]);
-  const [src, setSrc] = useState("");
-  const [quote, setQuote] = useState<string>("");
+  const [quote, setQuote] = useState<Quote | null>(null);
+  const [barsProv, setBarsProv] = useState<Provenance | null>(null);
+  const [quoteProv, setQuoteProv] = useState<Provenance | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const overlay = useMemo(() => sma(toLine(bars), 20), [bars]);
 
   async function load() {
-    setBusy(true); setErr(null); setBars([]); setQuote("");
+    setBusy(true); setErr(null); setBars([]); setQuote(null);
     const sym = symbol.trim().toUpperCase();
-    const errors: string[] = [];
-    const attempts: [string, () => Promise<Bar[]>][] = [];
-    if (keys.massive) attempts.push(["Massive", async () => {
-      const to = new Date().toISOString().slice(0, 10);
-      const from = new Date(Date.now() - 400 * 86400000).toISOString().slice(0, 10);
-      return massiveBars(await proxyFetch("massive", { path: `/v2/aggs/ticker/${encodeURIComponent(sym)}/range/1/day/${from}/${to}`, adjusted: "true", sort: "asc" }, keys.massive));
-    }]);
-    if (keys.alphavantage) attempts.push(["Alpha Vantage", async () => alphaVantageBars(await proxyFetch("alphavantage", { path: "/query", function: "TIME_SERIES_DAILY", symbol: sym, outputsize: "compact" }, keys.alphavantage))]);
-    if (!attempts.length) errors.push("Add a Massive or Alpha Vantage key in the vault");
-    for (const [name, fn] of attempts) {
-      try { const b = await fn(); if (b.length) { setBars(b); setSrc(name); break; } errors.push(`${name} returned no bars`); }
-      catch (e) { errors.push(`${name}: ${(e as Error).message}`); }
-    }
-    // Quote failover: Finnhub first, then Alpha Vantage.
-    let q = "";
-    try {
-      if (keys.finnhub) { const f = finnhubQuote(await proxyFetch("finnhub", { path: "/quote", symbol: sym }, keys.finnhub)); if (f) q = `${f.price} (${f.changePct}%) via Finnhub`; }
-      if (!q && keys.alphavantage) { const a = alphaVantageQuote(await proxyFetch("alphavantage", { path: "/query", function: "GLOBAL_QUOTE", symbol: sym }, keys.alphavantage)); if (a) q = `${a.price} (${a.changePct}%) via Alpha Vantage`; }
-    } catch (e) { errors.push(`Quote: ${(e as Error).message}`); }
-    setQuote(q);
-    setErr(errors.length ? errors.join(". ") : null);
+    const bc = barsChain(sym, keys, serviceOn);
+    const qc = quoteChain(sym, keys, serviceOn);
+    if (!bc.length) setErr("No price source available. Add a Massive or Alpha Vantage key in the vault.");
+    const [b, q] = await Promise.all([withFailover(`${sym} daily bars`, bc), withFailover(`${sym} quote`, qc)]);
+    setBars(b.data ?? []); setBarsProv(bc.length ? b.provenance : null);
+    setQuote(q.data); setQuoteProv(qc.length ? q.provenance : null);
+    if (bc.length && !b.data) setErr("Every price source failed. Open the source pill for each error.");
     setBusy(false);
   }
 
@@ -52,8 +41,10 @@ export default function ChartStudio() {
         <Button sentiment="accented" onClick={load} disabled={busy || !symbol.trim()}>Load daily bars</Button>
       </FlexLayout>
       <ErrorBanner message={err} />
-      <Section title={`${symbol.toUpperCase()}${src ? ` (${src})` : ""}${quote ? `, last ${quote}` : ""}`}>
-        {bars.length ? <LWChart bars={bars} overlay={overlay} /> : <Text color="secondary">Load a symbol to draw candles with a 20 day moving average.</Text>}
+      <Section title={`${symbol.toUpperCase()}${quote ? `, last ${quote.price} (${quote.changePct.toFixed(2)}%)` : ""}`}>
+        {bars.length ? <LWChart bars={bars} overlay={overlay} /> : <Text color="secondary">Load a symbol to draw candles with a 20 day moving average. Order: Massive, then Alpha Vantage, then yfinance if the service is configured.</Text>}
+        <ProvenancePill p={barsProv} />
+        <ProvenancePill p={quoteProv} />
       </Section>
     </StackLayout>
   );

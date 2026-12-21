@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { buildUpstream, getProvider } from "@/lib/providers";
 import { SourceError } from "@/lib/series";
+import { secUserAgent } from "@/lib/adapters/sec";
 import { resolveRef } from "@/lib/refs";
 
 export const runtime = "nodejs";
@@ -21,7 +22,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ provider: s
 
   const key = req.headers.get("x-provider-key")?.trim() || undefined;
   const sp = req.nextUrl.searchParams;
-  const headers = { "Cache-Control": key ? "private, no-store" : "public, s-maxage=60, stale-while-revalidate=300" };
+  const headers = { "Cache-Control": key ? "private, no-store" : p.ttl > 0 ? `public, s-maxage=${p.ttl}, stale-while-revalidate=${p.ttl * 2}` : "no-store" };
 
   try {
     const ref = sp.get("series");
@@ -37,7 +38,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ provider: s
     if (!url) return fail(400, "unsafe_path", "Path or host rejected by the allowlist.");
     for (const [k, v] of sp) if (k !== "path" && k !== "series") url.searchParams.append(k, v);
 
-    const init: RequestInit = { cache: "no-store", headers: { "User-Agent": "finresearch-dashboard", Accept: "application/json, text/csv;q=0.9, */*;q=0.5" } };
+    const init: RequestInit = { cache: "no-store", headers: { "User-Agent": p.id === "sec" ? secUserAgent() : "finresearch-dashboard", Accept: "application/json, text/csv;q=0.9, */*;q=0.5" } };
     if (key && p.auth === "query" && p.keyName) url.searchParams.set(p.keyName, key);
     if (key && p.auth === "header" && p.keyName) (init.headers as Record<string, string>)[p.keyName] = `${p.keyPrefix ?? ""}${key}`;
 

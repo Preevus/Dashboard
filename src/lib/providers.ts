@@ -15,56 +15,68 @@ export interface Provider {
   enabled: boolean;
   note?: string;
   /** custom adapters (normalised series) live behind ?series=ref */
-  adapter?: "fred" | "rba" | "finra";
+  adapter?: "fred" | "rba" | "finra" | "sec" | "abs" | "ecb";
+  /** Edge cache seconds for keyless responses (blueprint 7.3). Keyed responses are always private, no-store. */
+  ttl: number;
   keyHelp?: string;
 }
 
 export const PROVIDERS: Record<string, Provider> = {
   fred: {
-    id: "fred", label: "FRED", hosts: ["api.stlouisfed.org", "fred.stlouisfed.org"], base: "https://api.stlouisfed.org/fred",
+    ttl: 86400, id: "fred", label: "FRED", hosts: ["api.stlouisfed.org", "fred.stlouisfed.org"], base: "https://api.stlouisfed.org/fred",
     auth: "query", keyName: "api_key", healthPath: "/series?series_id=DFF", enabled: true, adapter: "fred",
     keyHelp: "Optional. Series fetches work keyless via the CSV export. Search and metadata need a FRED API key.",
   },
   rba: {
-    id: "rba", label: "RBA", hosts: ["www.rba.gov.au"], base: "https://www.rba.gov.au",
+    ttl: 86400, id: "rba", label: "RBA", hosts: ["www.rba.gov.au"], base: "https://www.rba.gov.au",
     auth: "none", healthPath: "/statistics/tables/csv/f1-data.csv", enabled: true, adapter: "rba",
     note: "Keyless. CC BY 4.0, RBA financial data is not an administered benchmark.",
   },
   finra: {
-    id: "finra", label: "FINRA", hosts: ["api.finra.org", "ews.fip.finra.org"], base: "https://api.finra.org",
+    ttl: 43200, id: "finra", label: "FINRA", hosts: ["api.finra.org", "ews.fip.finra.org"], base: "https://api.finra.org",
     auth: "custom", healthPath: "/metadata/group/otcMarket/name/regShoDaily", enabled: true, adapter: "finra",
     keyHelp: "Key format CLIENT_ID:CLIENT_SECRET from a free Public credential in the FINRA API Console. Non-commercial use, credit FINRA.",
   },
   treasury: {
-    id: "treasury", label: "US Treasury Fiscal Data", hosts: ["api.fiscaldata.treasury.gov"], base: "https://api.fiscaldata.treasury.gov/services/api/fiscal_service",
+    ttl: 86400, id: "treasury", label: "US Treasury Fiscal Data", hosts: ["api.fiscaldata.treasury.gov"], base: "https://api.fiscaldata.treasury.gov/services/api/fiscal_service",
     auth: "none", healthPath: "/v2/accounting/od/avg_interest_rates?page[size]=1", enabled: true,
   },
   ecb: {
-    id: "ecb", label: "ECB Data Portal", hosts: ["data-api.ecb.europa.eu"], base: "https://data-api.ecb.europa.eu/service",
-    auth: "none", healthPath: "/data/EXR/D.USD.EUR.SP00.A?lastNObservations=1&format=jsondata", enabled: true,
+    ttl: 86400, id: "ecb", label: "ECB Data Portal", hosts: ["data-api.ecb.europa.eu"], base: "https://data-api.ecb.europa.eu/service",
+    auth: "none", healthPath: "/data/EXR/D.USD.EUR.SP00.A?lastNObservations=1&format=jsondata", enabled: true, adapter: "ecb",
   },
   cboe: {
-    id: "cboe", label: "CBOE delayed quotes", hosts: ["cdn.cboe.com"], base: "https://cdn.cboe.com",
+    ttl: 15, id: "cboe", label: "CBOE delayed quotes", hosts: ["cdn.cboe.com"], base: "https://cdn.cboe.com",
     auth: "none", healthPath: "/api/global/delayed_quotes/options/SPY.json", enabled: true,
     note: "Host verified only. Confirm the options path live.",
   },
   massive: {
-    id: "massive", label: "Massive", hosts: ["api.massive.com"], base: "https://api.massive.com",
+    ttl: 300, id: "massive", label: "Massive", hosts: ["api.massive.com"], base: "https://api.massive.com",
     auth: "query", keyName: "apiKey", healthPath: "/v1/marketstatus/now", enabled: true, keyHelp: "Massive API key.",
   },
   alphavantage: {
-    id: "alphavantage", label: "Alpha Vantage", hosts: ["www.alphavantage.co"], base: "https://www.alphavantage.co",
+    ttl: 300, id: "alphavantage", label: "Alpha Vantage", hosts: ["www.alphavantage.co"], base: "https://www.alphavantage.co",
     auth: "query", keyName: "apikey", healthPath: "/query?function=GLOBAL_QUOTE&symbol=IBM", enabled: true, keyHelp: "Alpha Vantage API key.",
   },
   finnhub: {
-    id: "finnhub", label: "Finnhub", hosts: ["finnhub.io"], base: "https://finnhub.io/api/v1",
+    ttl: 15, id: "finnhub", label: "Finnhub", hosts: ["finnhub.io"], base: "https://finnhub.io/api/v1",
     auth: "header", keyName: "X-Finnhub-Token", healthPath: "/quote?symbol=AAPL", enabled: true,
     note: "/stock/candle may need a paid plan. Used as quote failover.",
     keyHelp: "Finnhub API key.",
   },
+  sec: {
+    ttl: 604800, id: "sec", label: "SEC EDGAR", hosts: ["data.sec.gov", "efts.sec.gov", "www.sec.gov"], base: "https://data.sec.gov",
+    auth: "none", healthPath: "/submissions/CIK0000320193.json", enabled: true, adapter: "sec",
+    note: "Keyless. Needs SEC_USER_AGENT on the server. 10 requests a second limit.",
+  },
+  abs: {
+    ttl: 86400, id: "abs", label: "ABS Data API", hosts: ["data.api.abs.gov.au"], base: "https://data.api.abs.gov.au/rest",
+    auth: "none", healthPath: "/dataflow?detail=allstubs", enabled: true, adapter: "abs",
+    note: "Keyless SDMX. The separate ABS Indicator API needs a key and is not used.",
+  },
   finimpulse: {
-    id: "finimpulse", label: "FinImpulse", hosts: [], base: "", auth: "none", healthPath: "/", enabled: false,
-    note: "No public docs. Disabled.",
+    ttl: 0, id: "finimpulse", label: "FinImpulse", hosts: [], base: "", auth: "none", healthPath: "/", enabled: false,
+    note: "Disabled. Only third-party listings describe it, with conflicting auth (hosted OAuth MCP versus API token) and an untested REST API. Enable once its developer docs confirm auth, limits and commercial terms.",
   },
 };
 

@@ -7,6 +7,23 @@ Next.js 16 dashboard using the Salt design system (`@salt-ds/core`, `@salt-ds/th
 - **SSRF guard**: per-provider host allowlist plus `isSafePath` (`src/lib/providers.ts`). Upstream redirects are refused.
 - Every integration is env gated. See `.env.example`.
 
+## Where each source comes from
+
+| Source | Access | Key |
+|---|---|---|
+| FRED | `fred:DFF` via adapter (keyless CSV, or JSON API with key) | optional |
+| ECB Data Portal | `ecb:EXR/D.USD.EUR.SP00.A` (SDMX-JSON) | none |
+| RBA | `rba:F1/FIRMMCRTD` (table CSV) | none |
+| ABS | `abs:CPI/1.10001.10.50.Q` (Data API, SDMX-CSV) | none |
+| SEC EDGAR | `sec:AAPL/us-gaap/Assets?freq=Q` (XBRL companyconcept) | server `SEC_USER_AGENT` |
+| FINRA | `finra:otcMarket/regShoDaily/short_ratio?symbol=AAPL` | your `CLIENT_ID:CLIENT_SECRET` |
+| Finnhub, Massive, Alpha Vantage | generic proxy `?path=` with your key | your key |
+| CBOE | generic proxy `?path=` (path unverified) | none |
+| yfinance | `services/optimiser` (Cloud Run), last failover tier | server `SERVICE_TOKEN` |
+| FinImpulse | disabled until its developer docs confirm auth, limits and commercial terms | n/a |
+
+Price failover: Massive, then Alpha Vantage, then yfinance. Quote failover: Finnhub, Alpha Vantage, yfinance. Each chart shows a source pill with the attempt trail, and `/audit` lists every attempt.
+
 ```
 npm install
 npm run typecheck && npm test && npm run build
