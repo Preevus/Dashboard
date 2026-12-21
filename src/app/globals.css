@@ -1,0 +1,8 @@
+body { background: var(--salt-container-primary-background); color: var(--salt-content-primary-foreground); font-family: var(--salt-text-fontFamily); }
+.page { max-width: 1280px; margin: 0 auto; padding: var(--salt-spacing-300); }
+.chart { width: 100%; height: 380px; }
+.data-table { width: 100%; border-collapse: collapse; font-size: var(--salt-text-fontSize); }
+.data-table th, .data-table td { text-align: left; padding: var(--salt-spacing-100) var(--salt-spacing-150); border-bottom: var(--salt-size-border) var(--salt-container-primary-borderStyle) var(--salt-separable-primary-borderColor); }
+.data-table th { font-weight: var(--salt-text-label-fontWeight-strong); color: var(--salt-content-secondary-foreground); }
+.num { text-align: right !important; font-variant-numeric: tabular-nums; }
+.topnav { display: flex; align-items: center; gap: var(--salt-spacing-100); padding: var(--salt-spacing-100) var(--salt-spacing-300); border-bottom: var(--salt-size-border) var(--salt-container-primary-borderStyle) var(--salt-separable-primary-borderColor); background: var(--salt-container-secondary-background); }
