@@ -59,3 +59,9 @@ npm run typecheck && npm test && npm run build
 ```
 
 FINRA data needs your own credential (`CLIENT_ID:CLIENT_SECRET` as the provider key). FINRA terms limit use to non-commercial personal or professional purposes, with FINRA credited.
+
+## Deploying
+
+Vercel project `finresearch-dashboard` is connected to this repository and tracks `claude/busy-cerf-kpus5t` for production. Every push to that branch builds and deploys.
+
+Server variables (Vercel, all environments): `SEC_USER_AGENT` (a name and contact for SEC fair access), optional `CLERK_SECRET_KEY`, `SENTRY_AUTH_TOKEN`, `OPTIMISER_URL`, `SERVICE_TOKEN`, `NEXT_PUBLIC_SERVICE_ENABLED`. Provider keys (Finnhub, Massive, Alpha Vantage, FinImpulse, EODHD, FRED, FINRA, OpenFIGI) are entered in the Vault page and never stored on the server.
