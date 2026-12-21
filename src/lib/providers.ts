@@ -48,9 +48,9 @@ export const PROVIDERS: Record<string, Provider> = {
     auth: "none", healthPath: "/data/EXR/D.USD.EUR.SP00.A?lastNObservations=1&format=jsondata", enabled: true, adapter: "ecb",
   },
   cboe: {
-    ttl: 15, id: "cboe", label: "CBOE delayed quotes", hosts: ["cdn.cboe.com"], base: "https://cdn.cboe.com",
+    ttl: 15, id: "cboe", label: "CBOE delayed quotes", hosts: ["cdn.cboe.com", "cdn-api.cboe.com"], base: "https://cdn.cboe.com",
     auth: "none", healthPath: "/api/global/delayed_quotes/options/SPY.json", enabled: true,
-    note: "Host verified only. Confirm the options path live.",
+    note: "cdn.cboe.com redirects to cdn-api.cboe.com (seen live on 2026-12-21 AEST), so both hosts are allowed.",
   },
   massive: {
     ttl: 300, id: "massive", label: "Massive", hosts: ["api.massive.com"], base: "https://api.massive.com",

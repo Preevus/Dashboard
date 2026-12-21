@@ -48,6 +48,14 @@ describe("proxy route", () => {
     expect(r.status).toBe(502);
     expect(JSON.stringify(await r.json())).toContain("www.cboe.com");
   });
+  it("follows the live CBOE redirect to cdn-api.cboe.com", async () => {
+    const spy = vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(null, { status: 301, headers: { location: "https://cdn-api.cboe.com/api/global/delayed_quotes/options/SPY.json" } }))
+      .mockResolvedValueOnce(new Response('{"data":1}', { status: 200, headers: { "content-type": "application/json" } }));
+    const r = await call("cboe", "path=/api/global/delayed_quotes/options/SPY.json");
+    expect(r.status).toBe(200);
+    expect(new URL(String(spy.mock.calls[1][0])).hostname).toBe("cdn-api.cboe.com");
+  });
   it("follows a same host redirect once and returns the final body", async () => {
     const spy = vi.spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(new Response(null, { status: 301, headers: { location: "/api/global/delayed_quotes/options/_SPY.json" } }))
