@@ -38,7 +38,7 @@ async function forward(req: NextRequest, p: Provider, method: "GET" | "POST", bo
     if (method === "POST" && !(p.postPaths ?? []).includes(url.pathname)) return fail(405, "post_not_allowed", `POST is not allowed for ${url.pathname}.`);
     for (const [k, v] of sp) if (k !== "path" && k !== "series") url.searchParams.append(k, v);
 
-    const h: Record<string, string> = { "User-Agent": p.id === "sec" ? secUserAgent() : "finresearch-dashboard", Accept: "application/json, text/csv;q=0.9, */*;q=0.5" };
+    const h: Record<string, string> = { "User-Agent": p.id === "sec" ? secUserAgent() : p.id === "cboe" ? "Mozilla/5.0 (compatible; finresearch-dashboard)" : "finresearch-dashboard", Accept: "application/json, text/csv;q=0.9, */*;q=0.5" };
     if (method === "POST") h["Content-Type"] = "application/json";
     if (key && p.auth === "query" && p.keyName) url.searchParams.set(p.keyName, key);
     if (key && p.auth === "header" && p.keyName) h[p.keyName] = `${p.keyPrefix ?? ""}${key}`;

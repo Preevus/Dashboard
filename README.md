@@ -42,7 +42,7 @@ Every number is checked against a second, independent source, and the result is 
 | Quotes | the first two of Finnhub, Alpha Vantage, FinImpulse that answer | 1% |
 | Treasury 10y, 2y and real 10y `ust:` | FRED `DGS10`, `DGS2`, `DFII10` | 0.02 percentage points. Both trace back to Treasury, so this catches transcription and transport errors only |
 | BoE USD per GBP `boe:XUDLUSS` | FRED `DEXUSUK` (Federal Reserve H.10) | 0.5% |
-| Euro area HICP `ecb:ICP/M.U2.N.000000.4.INX` | FRED `CP0000EZ19M086NEST` (Eurostat), as year on year % | 0.2 percentage points |
+| Euro area HICP `ecb:HICP/M.U2.N.000000.4D0.INX` | FRED `CP0000EZ19M086NEST` (Eurostat), as year on year % | 0.2 percentage points |
 | ABS, SEC, FINRA, BoE Bank Rate, other FRED series | no free independent second source configured, labelled "single source" | n/a |
 
 Pairs live in `src/lib/crosscheck.ts`. The FRED IDs were confirmed to exist and be fresh through the FRED connector. `/api/verify?ref=...` returns the series, its pair and the check.

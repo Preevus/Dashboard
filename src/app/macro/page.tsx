@@ -25,7 +25,7 @@ const PRESETS: { label: string; ref: string }[] = [
   { label: "Treasury 10y (home.treasury.gov)", ref: "ust:nominal/10_yr" },
   { label: "Treasury 2y (home.treasury.gov)", ref: "ust:nominal/2_yr" },
   { label: "Treasury 10y real", ref: "ust:real/10_yr" },
-  { label: "Euro area HICP (ECB)", ref: "ecb:ICP/M.U2.N.000000.4.INX" },
+  { label: "Euro area HICP (ECB)", ref: "ecb:HICP/M.U2.N.000000.4D0.INX" },
   { label: "AU CPI (ABS)", ref: "abs:CPI/1.10001.10.50.Q" },
   { label: "BoE Bank Rate", ref: "boe:IUDBEDR" },
   { label: "GBP/USD (BoE)", ref: "boe:XUDLUSS" },

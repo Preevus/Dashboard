@@ -79,7 +79,9 @@ export async function upstream(url: string, init: RequestInit = {}, timeoutMs = 
   try {
     return await fetch(url, { ...init, signal: ctl.signal, cache: "no-store", headers: { "User-Agent": "finresearch-dashboard", ...(init.headers ?? {}) } });
   } catch (e) {
-    throw new SourceError("upstream_unreachable", `Upstream request failed: ${(e as Error).message}`, 502);
+    const cause = (e as { cause?: { code?: string; message?: string } }).cause;
+    const why = cause?.code ?? cause?.message;
+    throw new SourceError("upstream_unreachable", `Upstream request failed: ${(e as Error).message}${why ? ` (${why})` : ""}`, 502);
   } finally {
     clearTimeout(t);
   }
