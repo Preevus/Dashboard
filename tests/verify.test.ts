@@ -153,3 +153,35 @@ describe("FinImpulse proxy", () => {
     expect(await r.text()).not.toContain("tok_123");
   });
 });
+
+import { applyMeasure, periodsPerYear } from "@/lib/transform";
+describe("measures", () => {
+  const m = Array.from({ length: 14 }, (_, i) => ({ date: `${2025 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}-01`, value: 100 + i }));
+  it("year on year uses the same month a year earlier", () => {
+    const y = applyMeasure(m, "yoy", "M");
+    expect(y).toHaveLength(2);
+    expect(y[0].value).toBeCloseTo((112 / 100 - 1) * 100, 6);
+  });
+  it("period change and percent change", () => {
+    expect(applyMeasure(m, "change", "M")[0].value).toBe(1);
+    expect(applyMeasure(m, "pct", "M")[0].value).toBeCloseTo(1, 6);
+  });
+  it("returns nothing for year on year without a frequency", () => expect(applyMeasure(m, "yoy")).toEqual([]));
+  it("reads FRED and RBA frequency labels", () => {
+    expect(periodsPerYear("M")).toBe(12);
+    expect(periodsPerYear("Quarterly")).toBe(4);
+    expect(periodsPerYear("Daily")).toBe(365);
+    expect(periodsPerYear("odd")).toBeNull();
+  });
+  it("daily year on year matches the date a year earlier", () => {
+    const d = [{ date: "2025-03-03", value: 100 }, { date: "2026-03-03", value: 110 }];
+    expect(applyMeasure(d, "yoy", "D")[0].value).toBeCloseTo(10, 6);
+  });
+});
+
+import { inferFrequency } from "@/lib/series";
+describe("inferFrequency", () => {
+  const mk = (days: number, n = 10) => Array.from({ length: n }, (_, i) => ({ date: new Date(Date.UTC(2020, 0, 1) + i * days * 86_400_000).toISOString().slice(0, 10), value: i }));
+  it.each([[1, "D"], [7, "W"], [31, "M"], [91, "Q"], [365, "A"]])("%i day gaps", (d, f) => expect(inferFrequency(mk(d))).toBe(f));
+  it("needs three points", () => expect(inferFrequency(mk(1, 2))).toBeUndefined());
+});

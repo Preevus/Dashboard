@@ -88,3 +88,33 @@ export function sma(points: LinePoint[], n: number): LinePoint[] {
 export function toLine(bars: Bar[]): LinePoint[] {
   return bars.map((b) => ({ time: b.time, value: b.close }));
 }
+
+export type Measure = "level" | "change" | "pct" | "yoy";
+const PERIODS: Record<string, number> = { D: 365, W: 52, BW: 26, M: 12, Q: 4, SA: 2, A: 1 };
+
+/** Periods in a year for a FRED style frequency code ("M", "Monthly", "Quarterly, End of Period"). Daily series use calendar days. */
+export function periodsPerYear(freq?: string): number | null {
+  if (!freq) return null;
+  const f = freq.trim().toUpperCase();
+  if (PERIODS[f]) return PERIODS[f];
+  const word = f.startsWith("DAILY") ? "D" : f.startsWith("WEEKLY") ? "W" : f.startsWith("MONTHLY") ? "M" : f.startsWith("QUARTERLY") ? "Q" : f.startsWith("SEMI") ? "SA" : f.startsWith("ANNUAL") ? "A" : "";
+  return word ? PERIODS[word] : null;
+}
+
+/** Apply a measure. change is the one period difference, pct the one period % change, yoy the % change on the same period a year earlier. */
+export function applyMeasure(points: { date: string; value: number }[], measure: Measure, freq?: string): { date: string; value: number }[] {
+  if (measure === "level") return points;
+  if (measure === "change") return points.slice(1).map((p, i) => ({ date: p.date, value: p.value - points[i].value }));
+  if (measure === "pct") return points.slice(1).filter((_, i) => points[i].value !== 0).map((p, i) => ({ date: p.date, value: (p.value / points[i].value - 1) * 100 }));
+  const n = periodsPerYear(freq);
+  if (!n) return [];
+  if (n === 365) { // daily: match the observation one calendar year earlier
+    const by = new Map(points.map((p) => [p.date, p.value]));
+    return points.flatMap((p) => {
+      const d = new Date(`${p.date}T00:00:00Z`); d.setUTCFullYear(d.getUTCFullYear() - 1);
+      const prev = by.get(d.toISOString().slice(0, 10));
+      return prev ? [{ date: p.date, value: (p.value / prev - 1) * 100 }] : [];
+    });
+  }
+  return points.slice(n).filter((_, i) => points[i].value !== 0).map((p, i) => ({ date: p.date, value: (p.value / points[i].value - 1) * 100 }));
+}

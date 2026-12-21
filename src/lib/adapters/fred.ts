@@ -1,4 +1,4 @@
-import { SourceError, finishSeries, parseCsv, upstream, type Point, type Series } from "../series";
+import { SourceError, finishSeries, inferFrequency, parseCsv, upstream, type Point, type Series } from "../series";
 
 const CITATION = "Federal Reserve Bank of St. Louis, FRED (https://fred.stlouisfed.org). Underlying data owners are named in each series' notes.";
 const ID_RE = /^[A-Za-z0-9_.-]{1,40}$/;
@@ -23,5 +23,5 @@ export async function fredSeries(seriesId: string, key?: string): Promise<Series
   const col = rows[0]?.findIndex((h) => h.trim().toUpperCase() === id) ?? -1;
   if (col < 1) throw new SourceError("unexpected_shape", `FRED CSV for ${id} had no column named ${id}.`, 502);
   const points: Point[] = rows.slice(1).filter((x) => x[col] && x[col] !== ".").map((x) => ({ date: x[0], value: Number(x[col]) }));
-  return finishSeries({ ref: `fred:${id}`, title: id, citation: CITATION, points });
+  return finishSeries({ ref: `fred:${id}`, title: id, frequency: inferFrequency(points), citation: CITATION, points });
 }
