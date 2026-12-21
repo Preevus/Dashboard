@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { buildUpstream, getProvider, type Provider } from "@/lib/providers";
+import { buildUpstream, getProvider, isSafePath, type Provider } from "@/lib/providers";
 import { SourceError } from "@/lib/series";
 import { secUserAgent } from "@/lib/adapters/sec";
 import { resolveRef } from "@/lib/refs";
@@ -43,15 +43,30 @@ async function forward(req: NextRequest, p: Provider, method: "GET" | "POST", bo
     if (key && p.auth === "query" && p.keyName) url.searchParams.set(p.keyName, key);
     if (key && p.auth === "header" && p.keyName) h[p.keyName] = `${p.keyPrefix ?? ""}${key}`;
 
+    // Redirects are followed only for GET, only to an allowlisted https host, at most 3 hops. Anything else is refused and named.
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), 20000);
     let up: Response;
+    let target = url;
     try {
-      up = await fetch(url, { method, body, headers: h, cache: "no-store", signal: ctl.signal, redirect: "manual" });
+      for (let hop = 0; ; hop++) {
+        up = await fetch(target, { method, body, headers: h, cache: "no-store", signal: ctl.signal, redirect: "manual" });
+        if (up.status < 300 || up.status >= 400) break;
+        const loc = up.headers.get("location");
+        let next: URL | null = null;
+        try { next = loc ? new URL(loc, target) : null; } catch { next = null; }
+        const where = next ? `${next.protocol}//${next.hostname}${next.pathname}` : "an unreadable location";
+        if (method !== "GET" || !next) return fail(502, "redirect_blocked", `Upstream redirect refused (to ${where}).`);
+        if (next.protocol !== "https:" || !p.hosts.includes(next.hostname) || next.username || next.password || !isSafePath(next.pathname + next.search)) {
+          return fail(502, "redirect_blocked", `Upstream redirect refused (to ${where}). Only the provider's own hosts are allowed.`);
+        }
+        if (hop >= 3) return fail(502, "redirect_blocked", "Upstream redirected more than 3 times.");
+        if (key && p.auth === "query" && p.keyName) next.searchParams.set(p.keyName, key);
+        target = next;
+      }
     } finally {
       clearTimeout(timer);
     }
-    if (up.status >= 300 && up.status < 400) return fail(502, "redirect_blocked", "Upstream redirect refused.");
     const buf = await up.arrayBuffer();
     if (buf.byteLength > MAX_BYTES) return fail(502, "too_large", "Upstream response too large.");
     return new NextResponse(buf, {

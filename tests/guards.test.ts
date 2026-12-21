@@ -38,6 +38,27 @@ describe("proxy route", () => {
   });
   it("blocks upstream redirects", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 302, headers: { location: "http://169.254.169.254/" } }));
-    expect((await call("ecb", "path=/data/x")).status).toBe(502);
+    const r = await call("ecb", "path=/data/x");
+    expect(r.status).toBe(502);
+    expect(JSON.stringify(await r.json())).toContain("169.254.169.254");
+  });
+  it("blocks redirects to another host and names it", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 301, headers: { location: "https://www.cboe.com/x" } }));
+    const r = await call("cboe", "path=/api/global/delayed_quotes/options/SPY.json");
+    expect(r.status).toBe(502);
+    expect(JSON.stringify(await r.json())).toContain("www.cboe.com");
+  });
+  it("follows a same host redirect once and returns the final body", async () => {
+    const spy = vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(null, { status: 301, headers: { location: "/api/global/delayed_quotes/options/_SPY.json" } }))
+      .mockResolvedValueOnce(new Response('{"ok":1}', { status: 200, headers: { "content-type": "application/json" } }));
+    const r = await call("cboe", "path=/api/global/delayed_quotes/options/SPY.json");
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ ok: 1 });
+    expect(String((spy.mock.calls[1][0] as URL))).toBe("https://cdn.cboe.com/api/global/delayed_quotes/options/_SPY.json");
+  });
+  it("stops after three redirects", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(null, { status: 302, headers: { location: "/a" } }));
+    expect((await call("cboe", "path=/a")).status).toBe(502);
   });
 });
