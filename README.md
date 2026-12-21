@@ -20,9 +20,30 @@ Next.js 16 dashboard using the Salt design system (`@salt-ds/core`, `@salt-ds/th
 | Finnhub, Massive, Alpha Vantage | generic proxy `?path=` with your key | your key |
 | CBOE | generic proxy `?path=` (path unverified) | none |
 | yfinance | `services/optimiser` (Cloud Run), last failover tier | server `SERVICE_TOKEN` |
-| FinImpulse | disabled until its developer docs confirm auth, limits and commercial terms | n/a |
+| FinImpulse | generic proxy `?path=` for GET, plus POST to `/v1/histories` only. Bearer token. Free plan: 500 requests a month, 1 year of daily history | your free token |
 
-Price failover: Massive, then Alpha Vantage, then yfinance. Quote failover: Finnhub, Alpha Vantage, yfinance. Each chart shows a source pill with the attempt trail, and `/audit` lists every attempt.
+Price sources in order: Massive, Alpha Vantage, FinImpulse, then yfinance if the service is configured. Quote sources: Finnhub, Alpha Vantage, FinImpulse, yfinance. Each chart shows a source pill with the attempt trail, and `/audit` lists every attempt.
+
+## Two source verification
+
+Every number is checked against a second, independent source, and the result is shown next to it (`VerifyPill`). Statuses are explicit: verified, minor differences, sources disagree, single source, second source failed, no overlapping dates. A missing or failed second source is never counted as agreement.
+
+| Series | Checked against | Tolerance |
+|---|---|---|
+| RBA cash rate `rba:F1/FIRMMCRTD` | FRED `IRSTCI01AUM156N` (OECD call money rate, monthly), compared as monthly means | 0.30 percentage points |
+| RBA AUD/USD `rba:F11.1/FXRUSD` | FRED `DEXUSAL` (Federal Reserve H.10) | 0.5% |
+| ECB EUR/USD `ecb:EXR/D.USD.EUR.SP00.A` | FRED `DEXUSEU` (Federal Reserve H.10) | 0.5% |
+| Daily bars | the first two of Massive, Alpha Vantage, FinImpulse that answer, closes on the last 60 shared dates | 0.5% |
+| Quotes | the first two of Finnhub, Alpha Vantage, FinImpulse that answer | 1% |
+| ABS, SEC, FINRA, other FRED series | no free independent second source configured, labelled "single source" | n/a |
+
+Pairs live in `src/lib/crosscheck.ts`. The FRED IDs were confirmed to exist and be fresh through the FRED connector. `/api/verify?ref=...` returns the series, its pair and the check.
+
+## Free tiers only
+
+Nothing here needs a paid plan. Local quota guard (`src/lib/quota.ts`, counted in AEST) stops calls before the free allowances run out: FinImpulse 500 a month, Alpha Vantage 25 a day, Massive 5 a minute, Finnhub 60 a minute. Because verification asks two sources per load, expect roughly 8 chart loads a day on Alpha Vantage alone. The provider's own counter is authoritative.
+
+The optimiser service in `services/optimiser` is ready but not deployed. When deployed it uses Cloud Run with minimum instances 0, so it scales to zero and idles at no cost.
 
 ```
 npm install

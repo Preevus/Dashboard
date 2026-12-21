@@ -3,8 +3,9 @@ import { useMemo, useState } from "react";
 import { Button, FlexLayout, FormField, FormFieldLabel, Input, StackLayout, Text } from "@salt-ds/core";
 import { LWChart } from "@/components/LWChart";
 import { useVault } from "@/components/Providers";
-import { ErrorBanner, ProvenancePill, Section } from "@/components/ui";
-import { barsChain, quoteChain, withFailover, type Provenance, type Quote } from "@/lib/router";
+import { ErrorBanner, ProvenancePill, Section, VerifyPill } from "@/components/ui";
+import { barsChain, checkBars, checkQuotes, collectTwo, quoteChain, type Provenance, type Quote } from "@/lib/router";
+import type { Check } from "@/lib/verify";
 import { sma, toLine, type Bar } from "@/lib/transform";
 
 const serviceOn = process.env.NEXT_PUBLIC_SERVICE_ENABLED === "1";
@@ -16,20 +17,24 @@ export default function ChartStudio() {
   const [quote, setQuote] = useState<Quote | null>(null);
   const [barsProv, setBarsProv] = useState<Provenance | null>(null);
   const [quoteProv, setQuoteProv] = useState<Provenance | null>(null);
+  const [barsCheck, setBarsCheck] = useState<Check | null>(null);
+  const [quoteCheck, setQuoteCheck] = useState<Check | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const overlay = useMemo(() => sma(toLine(bars), 20), [bars]);
 
   async function load() {
-    setBusy(true); setErr(null); setBars([]); setQuote(null);
+    setBusy(true); setErr(null); setBars([]); setQuote(null); setBarsCheck(null); setQuoteCheck(null);
     const sym = symbol.trim().toUpperCase();
     const bc = barsChain(sym, keys, serviceOn);
     const qc = quoteChain(sym, keys, serviceOn);
-    if (!bc.length) setErr("No price source available. Add a Massive or Alpha Vantage key in the vault.");
-    const [b, q] = await Promise.all([withFailover(`${sym} daily bars`, bc), withFailover(`${sym} quote`, qc)]);
-    setBars(b.data ?? []); setBarsProv(bc.length ? b.provenance : null);
-    setQuote(q.data); setQuoteProv(qc.length ? q.provenance : null);
-    if (bc.length && !b.data) setErr("Every price source failed. Open the source pill for each error.");
+    if (!bc.length) setErr("No price source available. Add a free Massive, Alpha Vantage or FinImpulse key in the vault.");
+    const [b, q] = await Promise.all([collectTwo(`${sym} daily bars`, bc), collectTwo(`${sym} quote`, qc)]);
+    setBars(b.results[0]?.data ?? []); setBarsProv(bc.length ? b.provenance : null);
+    setQuote(q.results[0]?.data ?? null); setQuoteProv(qc.length ? q.provenance : null);
+    setBarsCheck(bc.length ? checkBars(b.results, bc.length) : null);
+    setQuoteCheck(qc.length ? checkQuotes(q.results, qc.length) : null);
+    if (bc.length && !b.results.length) setErr("Every price source failed. Open the source pill for each error.");
     setBusy(false);
   }
 
@@ -42,9 +47,11 @@ export default function ChartStudio() {
       </FlexLayout>
       <ErrorBanner message={err} />
       <Section title={`${symbol.toUpperCase()}${quote ? `, last ${quote.price} (${quote.changePct.toFixed(2)}%)` : ""}`}>
-        {bars.length ? <LWChart bars={bars} overlay={overlay} /> : <Text color="secondary">Load a symbol to draw candles with a 20 day moving average. Order: Massive, then Alpha Vantage, then yfinance if the service is configured.</Text>}
+        {bars.length ? <LWChart bars={bars} overlay={overlay} /> : <Text color="secondary">Load a symbol to draw candles with a 20 day moving average. Each load asks two sources and compares them. Order: Massive, Alpha Vantage, FinImpulse, then yfinance if the service is configured. Free tiers only, with a local quota guard.</Text>}
         <ProvenancePill p={barsProv} />
         <ProvenancePill p={quoteProv} />
+        <VerifyPill c={barsCheck} />
+        <VerifyPill c={quoteCheck} />
       </Section>
     </StackLayout>
   );

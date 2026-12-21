@@ -26,6 +26,25 @@ export function massiveBars(json: unknown): Bar[] {
     .sort((a, b) => a.time.localeCompare(b.time));
 }
 
+/** FinImpulse POST /v1/histories. Envelope is { result: { items: [{ type, date, open, high, low, close, volume }] } }. Oldest first. */
+export function finimpulseBars(json: unknown): Bar[] {
+  const items = ((json as { result?: { items?: Record<string, unknown>[] } } | null)?.result?.items ?? []) as Record<string, unknown>[];
+  return items
+    .filter((r) => r.type === "historical_price" && typeof r.date === "string")
+    .map((r) => ({ time: r.date as string, open: num(r.open), high: num(r.high), low: num(r.low), close: num(r.close), volume: num(r.volume) }))
+    .filter((b) => [b.open, b.high, b.low, b.close].every(Number.isFinite))
+    .sort((a, b) => a.time.localeCompare(b.time));
+}
+
+/** FinImpulse GET /v1/market-price/{symbol}. current_price follows the active session (pre, regular or post). */
+export function finimpulseQuote(json: unknown): { price: number; change: number; changePct: number; prevClose: number } | null {
+  const r = (json as { result?: Record<string, unknown> } | null)?.result;
+  if (!r) return null;
+  const price = num(r.current_price ?? r.regular_market_price);
+  if (!Number.isFinite(price) || price === 0) return null;
+  return { price, change: num(r.current_price_change), changePct: num(r.current_price_change_percent), prevClose: num(r.regular_market_previous_close) };
+}
+
 /** Finnhub /quote to a flat quote. */
 export function finnhubQuote(json: unknown): { price: number; change: number; changePct: number; prevClose: number } | null {
   const q = json as Record<string, number> | null;

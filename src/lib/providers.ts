@@ -19,6 +19,8 @@ export interface Provider {
   /** Edge cache seconds for keyless responses (blueprint 7.3). Keyed responses are always private, no-store. */
   ttl: number;
   keyHelp?: string;
+  /** Exact upstream paths that may be called with POST (JSON body). Everything else is GET only. */
+  postPaths?: string[];
 }
 
 export const PROVIDERS: Record<string, Provider> = {
@@ -75,8 +77,11 @@ export const PROVIDERS: Record<string, Provider> = {
     note: "Keyless SDMX. The separate ABS Indicator API needs a key and is not used.",
   },
   finimpulse: {
-    ttl: 0, id: "finimpulse", label: "FinImpulse", hosts: [], base: "", auth: "none", healthPath: "/", enabled: false,
-    note: "Disabled. Only third-party listings describe it, with conflicting auth (hosted OAuth MCP versus API token) and an untested REST API. Enable once its developer docs confirm auth, limits and commercial terms.",
+    ttl: 0, id: "finimpulse", label: "FinImpulse", hosts: ["api.finimpulse.com"], base: "https://api.finimpulse.com",
+    auth: "header", keyName: "Authorization", keyPrefix: "Bearer ", healthPath: "/v1/market-price/IBM", enabled: true,
+    postPaths: ["/v1/histories"],
+    note: "Free plan only: 500 requests a month, daily history limited to 1 year. Used as a verification source, never paid tiers.",
+    keyHelp: "FinImpulse API token (Bearer) from the free plan. The sandbox token returns dummy data.",
   },
 };
 

@@ -19,6 +19,12 @@ export async function proxyFetch<T = unknown>(provider: string, params: Record<s
   return parse<T>(await fetch(`/api/data/${provider}?${qs}`, { headers: key ? { "x-provider-key": key } : {} }));
 }
 
+export async function proxyPost<T = unknown>(provider: string, path: string, body: object, key?: string): Promise<T> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (key) headers["x-provider-key"] = key;
+  return parse<T>(await fetch(`/api/data/${provider}?${new URLSearchParams({ path })}`, { method: "POST", headers, body: JSON.stringify(body) }));
+}
+
 /** Calls the optional Python service (Riskfolio, yfinance) through the Next route. The service token never reaches the browser. */
 export async function serviceFetch<T = unknown>(action: "history" | "quote" | "optimise", input: Record<string, string> | object): Promise<T> {
   if (action === "optimise") {

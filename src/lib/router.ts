@@ -1,7 +1,10 @@
 import { nowAEST } from "./freshness";
 import { record, type AuditEntry } from "./audit";
 import { ProxyError, proxyFetch, serviceFetch } from "./client-fetch";
-import { alphaVantageBars, alphaVantageQuote, finnhubQuote, massiveBars, type Bar } from "./transform";
+import { alphaVantageBars, alphaVantageQuote, finimpulseBars, finimpulseQuote, finnhubQuote, massiveBars, type Bar } from "./transform";
+import { guarded } from "./quota";
+import { proxyPost } from "./client-fetch";
+import { compareScalar, compareSeries, secondFailed, singleSource, type Check } from "./verify";
 import type { Keys } from "./vault";
 
 export interface Attempt { source: string; path: string; ok: boolean; ms: number; status?: number; error?: string }
@@ -45,10 +48,16 @@ export function barsChain(symbol: string, keys: Keys, serviceOn: boolean): Step<
   const chain: Step<Bar[]>[] = [];
   if (keys.massive) {
     const path = `/v2/aggs/ticker/${encodeURIComponent(sym)}/range/1/day/${from}/${to}`;
-    chain.push({ source: "Massive", path, run: async () => massiveBars(await proxyFetch("massive", { path, adjusted: "true", sort: "asc" }, keys.massive)) });
+    chain.push({ source: "Massive", path, run: () => guarded("massive", async () => massiveBars(await proxyFetch("massive", { path, adjusted: "true", sort: "asc" }, keys.massive))) });
   }
   if (keys.alphavantage) {
-    chain.push({ source: "Alpha Vantage", path: "/query?function=TIME_SERIES_DAILY", run: async () => alphaVantageBars(await proxyFetch("alphavantage", { path: "/query", function: "TIME_SERIES_DAILY", symbol: sym, outputsize: "compact" }, keys.alphavantage)) });
+    chain.push({ source: "Alpha Vantage", path: "/query?function=TIME_SERIES_DAILY", run: () => guarded("alphavantage", async () => alphaVantageBars(await proxyFetch("alphavantage", { path: "/query", function: "TIME_SERIES_DAILY", symbol: sym, outputsize: "compact" }, keys.alphavantage))) });
+  }
+  if (keys.finimpulse) {
+    chain.push({
+      source: "FinImpulse", path: "/v1/histories",
+      run: () => guarded("finimpulse", async () => finimpulseBars(await proxyPost("finimpulse", "/v1/histories", { symbol: sym, types: ["historical_price"], interval: "1d", start_date: from, end_date: to, sort_by: [{ selector: "date", desc: false }], limit: 1000 }, keys.finimpulse))),
+    });
   }
   if (serviceOn) {
     chain.push({ source: "yfinance (service)", path: `/history?symbol=${sym}`, run: async () => (await serviceFetch<{ bars: Bar[] }>("history", { symbol: sym })).bars });
@@ -59,8 +68,49 @@ export function barsChain(symbol: string, keys: Keys, serviceOn: boolean): Step<
 export function quoteChain(symbol: string, keys: Keys, serviceOn: boolean): Step<Quote>[] {
   const sym = symbol.toUpperCase();
   const chain: Step<Quote>[] = [];
-  if (keys.finnhub) chain.push({ source: "Finnhub", path: "/quote", run: async () => finnhubQuote(await proxyFetch("finnhub", { path: "/quote", symbol: sym }, keys.finnhub)) });
-  if (keys.alphavantage) chain.push({ source: "Alpha Vantage", path: "/query?function=GLOBAL_QUOTE", run: async () => alphaVantageQuote(await proxyFetch("alphavantage", { path: "/query", function: "GLOBAL_QUOTE", symbol: sym }, keys.alphavantage)) });
+  if (keys.finnhub) chain.push({ source: "Finnhub", path: "/quote", run: () => guarded("finnhub", async () => finnhubQuote(await proxyFetch("finnhub", { path: "/quote", symbol: sym }, keys.finnhub))) });
+  if (keys.alphavantage) chain.push({ source: "Alpha Vantage", path: "/query?function=GLOBAL_QUOTE", run: () => guarded("alphavantage", async () => alphaVantageQuote(await proxyFetch("alphavantage", { path: "/query", function: "GLOBAL_QUOTE", symbol: sym }, keys.alphavantage))) });
+  if (keys.finimpulse) chain.push({ source: "FinImpulse", path: "/v1/market-price", run: () => guarded("finimpulse", async () => finimpulseQuote(await proxyFetch("finimpulse", { path: `/v1/market-price/${encodeURIComponent(sym)}` }, keys.finimpulse))) });
   if (serviceOn) chain.push({ source: "yfinance (service)", path: `/quote?symbol=${sym}`, run: async () => (await serviceFetch<{ quote: Quote | null }>("quote", { symbol: sym })).quote });
   return chain;
+}
+
+/** Collect results from the chain until two independent sources have answered (blueprint 4.3 plus two source verification). */
+export async function collectTwo<T>(label: string, chain: Step<T>[]): Promise<{ results: { source: string; data: T }[]; provenance: Provenance }> {
+  const results: { source: string; data: T }[] = [];
+  const attempts: Attempt[] = [];
+  for (const step of chain) {
+    if (results.length >= 2) break;
+    const r = await withFailover(label, [step]);
+    attempts.push(...r.provenance.attempts);
+    if (r.data != null) results.push({ source: step.source, data: r.data });
+  }
+  return { results, provenance: { used: results[0]?.source ?? null, rerouted: attempts.length > 1 && attempts[0]?.ok === false, attempts } };
+}
+
+/** Daily bars from two sources, compared on the closes of the last 60 shared dates. */
+export function checkBars(results: { source: string; data: Bar[] }[], chainLength: number): Check {
+  if (results.length >= 2) {
+    const [a, b] = results;
+    return compareSeries(a.source, b.source, a.data.map((x) => ({ t: x.time, v: x.close })), b.data.map((x) => ({ t: x.time, v: x.close })), { rel: 0.005 }, 60, "Closes compared on shared dates. 0.5% allowed for adjustment and vendor rounding differences.");
+  }
+  if (results.length === 1) {
+    return chainLength < 2
+      ? singleSource(results[0].source, "Only one price source has a key in the vault. Add a second free key (Massive, Alpha Vantage or FinImpulse) to verify.")
+      : secondFailed(results[0].source, "second source", "Every other configured source failed or hit its free quota. See the source pill.");
+  }
+  return singleSource("none", "No source returned data.");
+}
+
+export function checkQuotes(results: { source: string; data: Quote }[], chainLength: number): Check {
+  if (results.length >= 2) {
+    const [a, b] = results;
+    return compareScalar(a.source, b.source, a.data.price, b.data.price, { rel: 0.01 }, "Last price compared with 1% allowed. Pre-market, regular and delayed sessions can differ between vendors.");
+  }
+  if (results.length === 1) {
+    return chainLength < 2
+      ? singleSource(results[0].source, "Only one quote source has a key in the vault. Add a second free key (Finnhub, Alpha Vantage or FinImpulse) to verify.")
+      : secondFailed(results[0].source, "second source", "Every other configured source failed or hit its free quota. See the source pill.");
+  }
+  return singleSource("none", "No source returned data.");
 }

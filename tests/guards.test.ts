@@ -22,7 +22,7 @@ describe("buildUpstream", () => {
 
 describe("proxy route", () => {
   it("404s unknown providers", async () => expect((await call("nope", "path=/x")).status).toBe(404));
-  it("404s the disabled FinImpulse provider", async () => expect((await call("finimpulse", "path=/x")).status).toBe(404));
+  it("rejects GET traversal on FinImpulse", async () => expect((await call("finimpulse", "path=/v1/../x")).status).toBe(400));
   it("400s traversal paths", async () => expect((await call("finnhub", "path=/a/../b")).status).toBe(400));
   it("400s authority smuggling", async () => expect((await call("finnhub", "path=//evil.com/x")).status).toBe(400));
   it("400s a missing path", async () => expect((await call("finnhub", "")).status).toBe(400));
