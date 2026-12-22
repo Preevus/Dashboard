@@ -25,7 +25,7 @@ export async function rbaSeries(table: string, seriesId: string): Promise<Series
   if (j < 0) throw new SourceError("unknown_series", `Series ${seriesId} is not in RBA table ${code}.`, 404);
   const points: Point[] = [];
   for (const row of rows.slice(dataStart)) {
-    const d = parseObsDate(row[0]) ?? parseMonYear(row[0]);
+    const d = parseObsDate(row[0]) ?? parseMonYear(row[0]) ?? parseSlashDate(row[0]);
     const v = Number(row[j + 1]);
     if (d && row[j + 1] !== undefined && row[j + 1].trim() !== "" && Number.isFinite(v)) points.push({ date: d, value: v });
   }
@@ -38,6 +38,12 @@ export async function rbaSeries(table: string, seriesId: string): Promise<Series
     citation: CITATION,
     points,
   });
+}
+
+/** Some RBA tables write day/month/year. Australian order, so this stays out of the shared date parser. */
+function parseSlashDate(s: string | undefined): string | null {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec((s ?? "").trim());
+  return m ? parseObsDate(`${m[3]}-${m[2]}-${m[1]}`) : null;
 }
 
 function parseMonYear(s: string | undefined): string | null {

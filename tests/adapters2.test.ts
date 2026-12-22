@@ -56,10 +56,13 @@ describe("ABS", () => {
 });
 
 describe("ECB ref", () => {
-  it("parses SDMX-JSON into a series", async () => {
-    const j = { dataSets: [{ series: { "0:0": { observations: { "0": [1.1] } } } }], structure: { dimensions: { observation: [{ values: [{ id: today }] }] } } };
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify(j)));
+  it("parses the ECB CSV into a series", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(`KEY,TIME_PERIOD,OBS_VALUE\nEXR.D,${today},1.1\n`));
     expect((await ecbSeries("EXR", "D.USD.EUR.SP00.A")).points).toEqual([{ date: today, value: 1.1 }]);
+  });
+  it("refuses an ECB key that matches several series", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(`KEY,TIME_PERIOD,OBS_VALUE\nA,${today},1\nB,${today},2\n`));
+    await expect(ecbSeries("EXR", "D..EUR.SP00.A")).rejects.toMatchObject({ code: "bad_ref" });
   });
   it("parses refs for sec, abs and ecb", () => {
     expect(parseRef("sec:AAPL/us-gaap/Assets?freq=A")).toMatchObject({ source: "sec", freq: "A", tag: "Assets" });

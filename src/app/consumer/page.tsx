@@ -5,11 +5,12 @@ import type { EChartsOption } from "echarts";
 import { EChart } from "@/components/EChart";
 import { useVault } from "@/components/Providers";
 import { ErrorBanner, Section } from "@/components/ui";
+import { AustraliaSection } from "@/components/AustraliaSection";
+import { MeasureTable, word } from "@/components/MeasureTable";
 import { TaylorSection } from "@/components/TaylorSection";
 import { composite, fredIds, HISTORY_START, INDICATORS, prepare, scoreIndicator, type Obs, type Scored } from "@/lib/consumer";
 import { fredObservations } from "@/lib/fred-client";
 
-const word = (s: number) => (s >= 60 ? "Healthier than average" : s >= 40 ? "Near average" : "Weaker than average");
 
 export default function ConsumerHealth() {
   const { keys } = useVault();
@@ -44,7 +45,8 @@ export default function ConsumerHealth() {
 
   return (
     <StackLayout gap={3}>
-      <Text styleAs="h1" as="h1">US consumer health</Text>
+      <Text styleAs="h1" as="h1">Consumer health</Text>
+      <Text styleAs="h2" as="h2">United States</Text>
       <Text color="secondary">Two scores from 0 to 100 built by this dashboard from FRED data: a monthly fast pulse and a mostly quarterly credit panel. 50 is each measure&apos;s average over the 10 years to that date (less where the series is shorter), and higher is healthier. It is our own model and is not an official index.</Text>
       <div><Button sentiment="accented" onClick={load} disabled={busy}>{busy ? "Loading FRED series" : "Calculate score"}</Button></div>
       <ErrorBanner message={err} />
@@ -57,18 +59,13 @@ export default function ConsumerHealth() {
             {c.groups.map((g) => <Card key={g.group}><Text color="secondary">{g.group}</Text><div className="big">{g.score.toFixed(0)}</div><Text>{word(g.score)}</Text></Card>)}
           </div>
           <Section title="Measures">
-            <table className="data-table">
-              <thead><tr><th>Measure</th><th>Group</th><th>Signal</th><th className="num">Latest</th><th>Period</th><th className="num">Score</th><th /></tr></thead>
-              <tbody>{scored.map((s) => (
-                <tr key={s.ind.id}><td>{s.ind.label} <code>{s.ind.id}</code></td><td>{s.ind.group}</td><td>{s.ind.signal}</td><td className="num">{s.value.toFixed(2)}</td><td>{s.date}</td><td className="num">{s.score.toFixed(0)}</td>
-                  <td><Button appearance="transparent" onClick={() => setPick(s.ind.id)}>History</Button></td></tr>
-              ))}</tbody>
-            </table>
+            <MeasureTable scored={scored} onPick={setPick} />
             <Text color="secondary">Source: FRED, Federal Reserve Bank of St. Louis. Large bank card measures are from the Federal Reserve Bank of Philadelphia and are published with a longer lag. Quarterly dates show the start of the quarter. Revolving credit and income growth gap is in percentage points.</Text>
           </Section>
           {chosen && chart && <Section title={`Score history: ${chosen.ind.label}`}><EChart option={chart} /></Section>}
         </>
       )}
+      <AustraliaSection />
       <TaylorSection />
     </StackLayout>
   );

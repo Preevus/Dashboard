@@ -8,8 +8,8 @@ import { applyMeasure } from "./transform";
 export type Obs = { date: string; value: number };
 export type Signal = "Leading" | "Coincident" | "Lagging";
 export interface Indicator {
-  id: string; label: string; panel: "pulse" | "credit"; group: string; signal: Signal; higherIsBetter: boolean; freq: "M" | "Q" | "W";
-  transform?: "yoy" | "monthlyAverage" | "growthGap"; needs?: string[];
+  id: string; label: string; panel: "pulse" | "credit" | "au"; group: string; signal: Signal; higherIsBetter: boolean; freq: "M" | "Q" | "W";
+  transform?: "yoy" | "monthlyAverage" | "growthGap" | "sharePercent"; needs?: string[];
 }
 
 const pulse = (id: string, label: string, signal: Signal, higherIsBetter: boolean, extra: Partial<Indicator> = {}): Indicator =>
@@ -42,6 +42,22 @@ export const INDICATORS: Indicator[] = [
   credit("NFCILEVERAGE", "Chicago Fed leverage subindex", "Credit conditions", "Leading", "W"),
 ];
 
+const au = (id: string, label: string, group: string, signal: Signal, higherIsBetter: boolean, needs: string[], extra: Partial<Indicator> = {}): Indicator =>
+  ({ id, label, panel: "au", group, signal, higherIsBetter, freq: "Q", needs, ...extra });
+
+/** Australian measures from RBA statistical tables. `needs` holds the series refs. Third party series in those tables are left out. */
+export const AU_INDICATORS: Indicator[] = [
+  au("GGDPICHDISR", "Household saving ratio", "Savings and income", "Leading", true, ["rba:H2/GGDPICHDISR"]),
+  au("GGDPICHRDIY", "Real household disposable income, year on year", "Savings and income", "Leading", true, ["rba:H2/GGDPICHRDIY"]),
+  au("BHFDDIT", "Household debt to income", "Debt burden", "Leading", false, ["rba:E2/BHFDDIT"]),
+  au("LPHTICRI", "Housing interest to income", "Debt burden", "Leading", false, ["rba:E13/LPHTICRI"]),
+  au("LPHTSPRI", "Scheduled housing repayments to income", "Debt burden", "Coincident", false, ["rba:E13/LPHTSPRI"]),
+  au("LPHTEXRI", "Extra mortgage payments to income", "Buffers", "Leading", true, ["rba:E13/LPHTEXRI"]),
+  au("CARDSHARE", "Card balances accruing interest (% of all balances)", "Credit use", "Coincident", false, ["rba:C1/CCCCSBAISA", "rba:C1/CCCCSBTSA"], { freq: "M", transform: "sharePercent" }),
+  au("DGFACOP12", "Other personal credit, 12 month growth", "Credit use", "Leading", false, ["rba:D1/DGFACOP12"], { freq: "M" }),
+  au("GLFSURSA", "Unemployment rate", "Labour", "Coincident", false, ["rba:H5/GLFSURSA"], { freq: "M" }),
+];
+
 /** Fetch from here so that the 10 year window is full for scores from 2015. */
 export const HISTORY_START = "2005-01-01";
 const WINDOW_YEARS = 10;
@@ -62,6 +78,11 @@ export function prepare(ind: Indicator, data: Record<string, Obs[]>): Obs[] {
     const [a, b] = (ind.needs ?? []).map((id) => new Map(applyMeasure(get(id), "yoy", "M").map((p) => [p.date, p.value])));
     return [...a].flatMap(([date, v]) => (b.has(date) ? [{ date, value: v - b.get(date)! }] : []));
   }
+  if (ind.transform === "sharePercent") {
+    const [part, whole] = (ind.needs ?? []).map((id) => new Map(get(id).map((p) => [p.date, p.value])));
+    return [...part].flatMap(([date, v]) => (whole.get(date) ? [{ date, value: (100 * v) / whole.get(date)! }] : []));
+  }
+  if (ind.panel === "au") return get((ind.needs ?? [])[0]);
   if (ind.transform === "yoy") return applyMeasure(get(ind.id), "yoy", ind.freq);
   if (ind.transform === "monthlyAverage") return monthlyAverage(get(ind.id));
   return get(ind.id);
@@ -89,10 +110,13 @@ export function scoreIndicator(ind: Indicator, series: Obs[]): Scored {
   return { ind, value: series[series.length - 1].value, date: last.date, z: last.z, score: last.score, history: scored.map(({ date, score }) => ({ date, score })) };
 }
 
-/** The pulse is a plain average of its measures. The credit panel averages its group averages, so a group with many series does not dominate. */
+export function groupScores(scored: Scored[]): { group: string; score: number; n: number }[] {
+  return [...new Set(scored.map((s) => s.ind.group))].map((group) => { const g = scored.filter((s) => s.ind.group === group); return { group, score: mean(g.map((s) => s.score)), n: g.length }; });
+}
+
+/** The pulse is a plain average of its measures. The other panels average their group averages, so a group with many series does not dominate. */
 export function composite(scored: Scored[]): { pulse: number | null; credit: number | null; groups: { group: string; score: number; n: number }[] } {
   const p = scored.filter((s) => s.ind.panel === "pulse");
-  const c = scored.filter((s) => s.ind.panel === "credit");
-  const groups = [...new Set(c.map((s) => s.ind.group))].map((group) => { const g = c.filter((s) => s.ind.group === group); return { group, score: mean(g.map((s) => s.score)), n: g.length }; });
+  const groups = groupScores(scored.filter((s) => s.ind.panel !== "pulse"));
   return { pulse: p.length ? mean(p.map((s) => s.score)) : null, credit: groups.length ? mean(groups.map((g) => g.score)) : null, groups };
 }
