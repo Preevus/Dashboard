@@ -39,6 +39,9 @@ export function parseCurveCsv(text: string): { date: string; v: Record<string, n
   return out;
 }
 
+/** Treasury has no file for the new year until its first trading day, so a missing one is expected in early January only. */
+export const newYearGap = (today: string) => today.slice(5) <= "01-10";
+
 async function year(kind: string, y: number): Promise<{ date: string; v: Record<string, number> }[]> {
   const url = `${BASE}/${y}/all?${new URLSearchParams({ type: CURVES[kind], field_tdr_date_value: String(y), page: "", _format: "csv" })}`;
   const r = await upstream(url, {}, 30000);
@@ -50,11 +53,11 @@ async function year(kind: string, y: number): Promise<{ date: string; v: Record<
 export async function ustSeries(kind: string, tenor: string): Promise<Series> {
   if (!Object.hasOwn(CURVES, kind) || !/^[a-z0-9_]{1,20}$/.test(tenor)) throw new SourceError("bad_ref", "Treasury refs look like ust:nominal/10_yr. Kinds: " + Object.keys(CURVES).join(", "), 400);
   const y = Number(todayAEST().slice(0, 4));
-  const [cur, prev] = await Promise.all([year(kind, y), year(kind, y - 1).catch(() => [])]);
+  const [cur, prev] = await Promise.all([year(kind, y).catch((e) => { if (newYearGap(todayAEST())) return []; throw e; }), year(kind, y - 1).catch(() => [])]);
   const rows = [...prev, ...cur];
   const points: Point[] = rows.filter((r) => tenor in r.v).map((r) => ({ date: r.date, value: r.v[tenor] }));
   if (!points.length) {
-    const tenors = Object.keys(cur[0]?.v ?? {});
+    const tenors = Object.keys(rows.at(-1)?.v ?? {});
     throw new SourceError("not_found", `Curve ${kind} has no tenor '${tenor}'.`, 404, { tenors });
   }
   return finishSeries({ ref: `ust:${kind}/${tenor}`, title: `US Treasury ${kind.replace(/_/g, " ")} curve, ${tenor.replace("_", " ")}`, units: "percent", frequency: "D", citation: CITATION, points });

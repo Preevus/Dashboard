@@ -6,6 +6,7 @@ const wholePeriods = (b: Bond) => Math.abs(b.years * b.freq - periods(b)) < 1e-6
 
 function check(b: Bond) {
   if (!(b.face > 0) || !(b.freq >= 1) || !Number.isInteger(b.freq) || !(periods(b) >= 1) || b.couponRate < 0) throw new RangeError("Invalid bond: need face above 0, whole payments per year, at least one period and a coupon of 0 or more.");
+  if (periods(b) > 5000) throw new RangeError("That is over 5,000 payments. Use a shorter maturity or fewer payments a year.");
   if (!wholePeriods(b)) throw new RangeError(`Years to maturity must be a whole number of payment periods. With ${b.freq} payments a year, use steps of ${+(1 / b.freq).toFixed(4)}.`);
 }
 
@@ -15,6 +16,7 @@ export function priceFromYield(b: Bond, y: number): number {
   const n = periods(b);
   const c = (b.face * b.couponRate) / b.freq;
   const r = y / b.freq;
+  if (!(r > -1)) throw new RangeError(`Yield must be above -${b.freq * 100}%.`);
   if (Math.abs(r) < 1e-12) return c * n + b.face;
   const d = Math.pow(1 + r, -n);
   // A zero coupon bond skips the annuity so that 0 times infinity never appears.

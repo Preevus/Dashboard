@@ -19,11 +19,13 @@ export default function MarketStructure() {
   const [symbol, setSymbol] = useState("AAPL");
   const [s, setS] = useState<Series | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   async function load(ref: string) {
-    setErr(null);
+    setErr(null); setBusy(true);
     try { setS(await proxyFetch<Series>("finra", { series: ref }, keys.finra)); }
     catch (e) { setS(null); setErr((e as Error).message); }
+    setBusy(false);
   }
   const option = useMemo<EChartsOption | null>(() => s && ({
     tooltip: { trigger: "axis" }, grid: { left: 56, right: 16, top: 16, bottom: 32 },
@@ -38,7 +40,7 @@ export default function MarketStructure() {
       </PageHeader>
       <FlexLayout gap={1} align="end" wrap>
         <FormField><FormFieldLabel>Symbol</FormFieldLabel><Input value={symbol} onChange={(e) => setSymbol((e.target as HTMLInputElement).value)} /></FormField>
-        {MEASURES.map((m) => <Button key={m.label} onClick={() => load(m.ref(symbol.trim().toUpperCase()))} disabled={!symbol.trim()}>{m.label}</Button>)}
+        {MEASURES.map((m) => <Button key={m.label} onClick={() => load(m.ref(symbol.trim().toUpperCase()))} disabled={busy || !symbol.trim()}>{m.label}</Button>)}
       </FlexLayout>
       <ErrorBanner message={err} />
       {s && option && <Section title={s.title}><EChart option={option} /><SeriesMeta s={s} /></Section>}

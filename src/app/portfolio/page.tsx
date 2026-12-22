@@ -5,7 +5,7 @@ import type { EChartsOption } from "echarts";
 import { EChart } from "@/components/EChart";
 import { fmtDate } from "@/lib/format";
 import { useVault } from "@/components/Providers";
-import { ErrorBanner, ProvenancePill, Section, PageHeader } from "@/components/ui";
+import { onEnter, ErrorBanner, ProvenancePill, Section, PageHeader } from "@/components/ui";
 import { backtest, columns, corr, equity, frontier, portfolioReturns, projectCapped, riskParity, stats } from "@/lib/analytics";
 import { loadReturns, parseSymbols, type PriceSet } from "@/lib/prices";
 
@@ -26,7 +26,8 @@ export default function PortfolioLab() {
   async function run() {
     setBusy(true); setErr(null); setSet(null);
     try {
-      const syms = parseSymbols(symbols);
+      const syms = parseSymbols(symbols, 100);
+      if (syms.length > 10) throw new Error(`Enter up to 10 symbols. You entered ${syms.length}.`);
       if (syms.length < 2) throw new Error("Enter at least two symbols.");
       const raw = weights.split(/[,\s]+/).filter(Boolean).map(Number);
       if (raw.length !== syms.length || raw.some((x) => !(x >= 0))) throw new Error(`Enter ${syms.length} weights of zero or more, one per symbol.`);
@@ -92,10 +93,10 @@ export default function PortfolioLab() {
         Risk, efficient frontier, risk parity and backtest, calculated in your browser. Long only. Based on past daily prices, so it describes history and is not advice.
       </PageHeader>
       <FlexLayout gap={1} align="end" wrap>
-        <FormField className="wide"><FormFieldLabel>Symbols (2 to 10)</FormFieldLabel><Input value={symbols} onChange={(e) => setSymbols(val(e))} /></FormField>
-        <FormField><FormFieldLabel>Your weights %</FormFieldLabel><Input value={weights} onChange={(e) => setWeights(val(e))} /></FormField>
-        <FormField><FormFieldLabel>Benchmark</FormFieldLabel><Input value={benchmark} onChange={(e) => setBenchmark(val(e))} /></FormField>
-        <FormField><FormFieldLabel>Max weight % (optimised)</FormFieldLabel><Input value={cap} onChange={(e) => setCap(val(e))} /></FormField>
+        <FormField className="wide"><FormFieldLabel>Symbols (2 to 10)</FormFieldLabel><Input inputProps={onEnter(run, !busy)} value={symbols} onChange={(e) => setSymbols(val(e))} /></FormField>
+        <FormField><FormFieldLabel>Your weights %</FormFieldLabel><Input inputProps={onEnter(run, !busy)} value={weights} onChange={(e) => setWeights(val(e))} /></FormField>
+        <FormField><FormFieldLabel>Benchmark</FormFieldLabel><Input inputProps={onEnter(run, !busy)} value={benchmark} onChange={(e) => setBenchmark(val(e))} /></FormField>
+        <FormField><FormFieldLabel>Max weight % (optimised)</FormFieldLabel><Input inputProps={onEnter(run, !busy)} value={cap} onChange={(e) => setCap(val(e))} /></FormField>
         <Button sentiment="accented" onClick={run} disabled={busy}>{busy ? "Loading prices" : "Analyse"}</Button>
       </FlexLayout>
       <ErrorBanner message={err} />

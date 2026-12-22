@@ -1,3 +1,4 @@
+import { MAX_AGE_ANNUAL_REPORT } from "../freshness";
 import { SourceError, finishSeries, upstream, type Point, type Series } from "../series";
 
 const CITATION = "US Securities and Exchange Commission, EDGAR (data.sec.gov). Values are as reported by the filer in XBRL and are not adjusted by the SEC.";
@@ -25,7 +26,7 @@ async function lookup(q: string): Promise<Hit[]> {
 }
 
 export async function resolveCompany(company: string): Promise<Hit> {
-  const q = company.trim();
+  const q = company.trim().replace(/\./g, "-"); // the SEC writes BRK.B as BRK-B
   const m = /^(?:CIK)?0*(\d{1,10})$/i.exec(q);
   if (m) return { cik: m[1].padStart(10, "0"), name: `CIK ${m[1]}`, tickers: [] };
   if (!/^[A-Za-z][A-Za-z0-9.\-]{0,9}$/.test(q)) throw new SourceError("bad_ref", "SEC refs take a ticker or CIK, for example sec:AAPL/us-gaap/Assets?freq=Q.", 400);
@@ -64,5 +65,5 @@ export async function secSeries(company: string, taxonomy: string, tag: string, 
   if (!u || !units[u]) throw new SourceError("bad_unit", `${taxonomy}/${tag} is reported in ${Object.keys(units).join(", ") || "no units"}.`, 400);
   const pts: Point[] = selectFacts(units[u], freq).map((p) => ({ date: p.end!, value: Number(p.val) }));
   if (!pts.length) throw new SourceError("not_found", `No ${freq === "Q" ? "quarterly" : "annual"} values for ${taxonomy}/${tag}. Try freq=${freq === "Q" ? "A" : "Q"}.`, 404);
-  return finishSeries({ ref: `sec:${company.toUpperCase()}/${taxonomy}/${tag}?freq=${freq}`, title: `${d.entityName ?? c.name}: ${d.label ?? tag}`, units: u, frequency: freq === "Q" ? "quarterly" : "annual", citation: CITATION, points: pts });
+  return finishSeries({ ref: `sec:${company.toUpperCase()}/${taxonomy}/${tag}?freq=${freq}`, title: `${d.entityName ?? c.name}: ${d.label ?? tag}`, units: u, frequency: freq === "Q" ? "quarterly" : "annual", citation: CITATION, points: pts }, undefined, freq === "A" ? MAX_AGE_ANNUAL_REPORT : undefined);
 }

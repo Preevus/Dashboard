@@ -1,5 +1,5 @@
 import { parseObsDate } from "../freshness";
-import { SourceError, finishSeries, parseCsv, upstream, type Point, type Series } from "../series";
+import { SourceError, finishSeries, inferFrequency, parseCsv, upstream, type Point, type Series } from "../series";
 
 const CITATION = "Australian Bureau of Statistics, Data API (https://data.api.abs.gov.au), SDMX. Licensed CC BY 4.0 by the ABS.";
 const FLOW_RE = /^[A-Za-z0-9_@.\-]{1,60}$/;
@@ -26,5 +26,5 @@ export async function absSeries(flow: string, key: string): Promise<Series> {
     seen.add(d);
     points.push({ date: d, value: v });
   }
-  return finishSeries({ ref: `abs:${flow}/${key}`, title: `ABS ${flow} ${key}`, citation: CITATION, points });
+  return finishSeries({ ref: `abs:${flow}/${key}`, title: `ABS ${flow} ${key}`, frequency: inferFrequency(points), citation: CITATION, points });
 }

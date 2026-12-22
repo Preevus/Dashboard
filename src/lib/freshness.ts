@@ -1,6 +1,8 @@
 // Single freshness gate, ported from treasury-fred-mcp (tfm/freshness.py).
 // A series is blocked when its latest observation is more than MAX_AGE_DAYS before today in AEST (Australia/Brisbane).
 export const MAX_AGE_DAYS = 365;
+/** Company annual reports come out up to about three months after the year ends, so the last one is over a year old until then. */
+export const MAX_AGE_ANNUAL_REPORT = 470;
 
 export function todayAEST(now: Date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Brisbane" }).format(now);
@@ -57,16 +59,16 @@ export interface Freshness {
   reason?: string;
 }
 
-export function checkFresh(latest: unknown, now: Date = new Date()): Freshness {
+export function checkFresh(latest: unknown, now: Date = new Date(), maxDays = MAX_AGE_DAYS): Freshness {
   const d = parseObsDate(latest);
   if (!d) return { fresh: false, latest: null, ageDays: null, reason: "latest observation date is unreadable" };
   const age = daysBetween(d, todayAEST(now));
-  if (age > MAX_AGE_DAYS) {
+  if (age > maxDays) {
     return {
       fresh: false,
       latest: d,
       ageDays: age,
-      reason: `latest observation ${d} is ${age} days before today in AEST, over the ${MAX_AGE_DAYS} day limit`,
+      reason: `latest observation ${d} is ${age} days before today in AEST, over the ${maxDays} day limit`,
     };
   }
   return { fresh: true, latest: d, ageDays: age };

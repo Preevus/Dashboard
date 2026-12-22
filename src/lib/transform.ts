@@ -62,7 +62,7 @@ export function eodhdBars(json: unknown, adjusted = false): Bar[] {
 export function finnhubQuote(json: unknown): { price: number; change: number; changePct: number; prevClose: number } | null {
   const q = json as Record<string, number> | null;
   if (!q || !Number.isFinite(q.c) || q.c === 0) return null;
-  return { price: q.c, change: q.d, changePct: q.dp, prevClose: q.pc };
+  return { price: q.c, change: num(q.d), changePct: num(q.dp), prevClose: num(q.pc) };
 }
 
 /** Alpha Vantage GLOBAL_QUOTE to the same flat quote. */

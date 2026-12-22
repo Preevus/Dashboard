@@ -2,7 +2,7 @@ import { nowAEST } from "./freshness";
 import { record, type AuditEntry } from "./audit";
 import { ProxyError, proxyFetch, serviceFetch } from "./client-fetch";
 import { alphaVantageBars, alphaVantageQuote, eodhdBars, finimpulseBars, finimpulseQuote, finnhubQuote, massiveBars, type Bar } from "./transform";
-import { guarded } from "./quota";
+import { guarded, QuotaError } from "./quota";
 import { proxyPost } from "./client-fetch";
 import { compareScalar, compareSeries, secondFailed, singleSource, type Check } from "./verify";
 import type { Keys } from "./vault";
@@ -27,13 +27,14 @@ export async function withFailover<T>(label: string, chain: Step<T>[]): Promise<
         continue;
       }
       const a = { source: step.source, path: step.path, ok: true, ms };
-      attempts.push(a); record({ ...base, ...a });
+      attempts.push(a); // the fetch itself is already in the audit list
       return { data, provenance: { used: step.source, rerouted: attempts.length > 1, attempts } };
     } catch (e) {
       const ms = Math.round(performance.now() - t0);
       const status = e instanceof ProxyError ? e.status : undefined;
       const a = { source: step.source, path: step.path, ok: false, ms, status, error: status === 429 ? "rate limited (429)" : (e as Error).message };
-      attempts.push(a); record({ ...base, ...a });
+      attempts.push(a);
+      if (e instanceof QuotaError) record({ ...base, ...a }); // stopped before any fetch
     }
   }
   return { data: null, provenance: { used: null, rerouted: attempts.length > 1, attempts } };

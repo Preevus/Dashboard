@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Button, FlexLayout, FormField, FormFieldLabel, Input, StackLayout, Text } from "@salt-ds/core";
 import { useVault } from "@/components/Providers";
-import { ErrorBanner, Section, PageHeader } from "@/components/ui";
+import { onEnter, ErrorBanner, Section, PageHeader } from "@/components/ui";
 import { proxyPost } from "@/lib/client-fetch";
 import { figiRows, type FigiRow } from "@/lib/figi";
 
@@ -16,9 +16,10 @@ export default function Identifiers() {
   const [rows, setRows] = useState<FigiRow[] | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   async function look() {
-    setErr(null); setNote(null); setRows(null);
+    setErr(null); setNote(null); setRows(null); setBusy(true);
     try {
       const job: Record<string, string> = { idType, idValue: value.trim() };
       if (idType === "TICKER" && exch.trim()) job.exchCode = exch.trim().toUpperCase();
@@ -26,6 +27,7 @@ export default function Identifiers() {
       const r = figiRows(j);
       setRows(r.rows); setNote(r.note);
     } catch (e) { setErr((e as Error).message); }
+    setBusy(false);
   }
 
   return (
@@ -37,9 +39,9 @@ export default function Identifiers() {
         <FormField><FormFieldLabel>ID type</FormFieldLabel>
           <select className="select" aria-label="ID type" value={idType} onChange={(e) => setIdType(e.target.value)}>{TYPES.map((t) => <option key={t}>{t}</option>)}</select>
         </FormField>
-        <FormField><FormFieldLabel>Value</FormFieldLabel><Input value={value} onChange={(e) => setValue((e.target as HTMLInputElement).value)} /></FormField>
-        {idType === "TICKER" && <FormField><FormFieldLabel>Exchange code</FormFieldLabel><Input value={exch} onChange={(e) => setExch((e.target as HTMLInputElement).value)} /></FormField>}
-        <Button sentiment="accented" disabled={!value.trim()} onClick={look}>Look up</Button>
+        <FormField><FormFieldLabel>Value</FormFieldLabel><Input inputProps={onEnter(look, !busy && !!value.trim())} value={value} onChange={(e) => setValue((e.target as HTMLInputElement).value)} /></FormField>
+        {idType === "TICKER" && <FormField><FormFieldLabel>Exchange code</FormFieldLabel><Input inputProps={onEnter(look, !busy && !!value.trim())} value={exch} onChange={(e) => setExch((e.target as HTMLInputElement).value)} /></FormField>}
+        <Button sentiment="accented" disabled={busy || !value.trim()} onClick={look}>Look up</Button>
       </FlexLayout>
       <ErrorBanner message={err} />
       {note && <Text color="secondary">{note}</Text>}

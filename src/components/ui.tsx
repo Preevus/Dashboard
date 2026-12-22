@@ -6,6 +6,9 @@ import type { Provenance } from "@/lib/router";
 import type { Series } from "@/lib/series";
 import { LABEL, type Check } from "@/lib/verify";
 
+/** Input props that run an action on Enter, as its button would. */
+export const onEnter = (fn: () => void, ready = true) => ({ onKeyDown: (e: { key: string }) => { if (e.key === "Enter" && ready) fn(); } });
+
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <Card>
@@ -36,7 +39,7 @@ export function SeriesMeta({ s }: { s: Series }) {
   return (
     <div>
       <Text>
-        <strong>{s.title}</strong>{s.units ? `, ${s.units}` : ""}. Latest {last ?? "no value"} on {fmtDate(s.latest ?? "")} ({s.freshness.ageDays} {s.freshness.ageDays === 1 ? "day" : "days"} old).
+        <strong>{s.title}</strong>{s.units ? `, ${s.units}` : ""}. Latest {last ?? "no value"} on {fmtDate(s.latest ?? "")} ({(s.freshness.ageDays ?? 0) < 0 ? "current period" : `${s.freshness.ageDays} ${s.freshness.ageDays === 1 ? "day" : "days"} old`}).
       </Text>
       <details className="source">
         <summary>Source details</summary>

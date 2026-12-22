@@ -4,8 +4,8 @@ import { Button, FlexLayout, FormField, FormFieldLabel, Input, StackLayout, Text
 import type { EChartsOption } from "echarts";
 import { EChart } from "@/components/EChart";
 import { useVault } from "@/components/Providers";
-import { ErrorBanner, Section, SeriesMeta, VerifyPill, PageHeader } from "@/components/ui";
-import { ProxyError, proxyFetch } from "@/lib/client-fetch";
+import { onEnter, ErrorBanner, Section, SeriesMeta, VerifyPill, PageHeader } from "@/components/ui";
+import { ProxyError, proxyFetch, tracked } from "@/lib/client-fetch";
 import { checkFresh } from "@/lib/freshness";
 import { fmtDate } from "@/lib/format";
 import type { Series } from "@/lib/series";
@@ -68,8 +68,8 @@ export default function Macro() {
   async function load(ref: string) {
     setBusy(true); setErr(null);
     try {
-      const r = await fetch(`/api/verify?${new URLSearchParams({ ref })}`, { headers: keys.fred ? { "x-provider-key": keys.fred } : {} });
-      const body = (await r.json()) as { series?: Series; secondary?: Series | null; check?: Check; message?: string };
+      const r = await tracked("two source check", ref, "/api/verify", `/api/verify?${new URLSearchParams({ ref })}`, { headers: keys.fred ? { "x-provider-key": keys.fred } : {} });
+      const body = (await r.json().catch(() => ({}))) as { series?: Series; secondary?: Series | null; check?: Check; message?: string };
       if (!r.ok || !body.series || !body.check) throw new ProxyError(body.message ?? `HTTP ${r.status}`, r.status, body);
       setS(body.series); setB(body.secondary ?? null); setCheck(body.check); setPickerOpen(false);
     } catch (e) { setS(null); setB(null); setCheck(null); setPickerOpen(true); setErr((e as Error).message); }
@@ -88,6 +88,7 @@ export default function Macro() {
     setBusy(false);
   }
 
+  const idReady = !busy && /^[A-Za-z0-9_.-]{1,40}$/.test(id.trim());
   const shown = useMemo(() => s && applyMeasure(s.points, measure, s.frequency), [s, measure]);
   const shownB = useMemo(() => b && applyMeasure(b.points, measure, b.frequency), [b, measure]);
   const option = useMemo<EChartsOption | null>(() => s && shown && ({
@@ -126,7 +127,7 @@ export default function Macro() {
           <FlexLayout gap={1} wrap>
             {MEASURES.map((m) => <Button key={m.id} appearance="bordered" aria-pressed={measure === m.id} onClick={() => setMeasure(m.id)}>{m.label}</Button>)}
           </FlexLayout>
-          {measure === "yoy" && shown && !shown.length && <Text color="secondary">Year on year needs a known frequency. This series does not report one.</Text>}
+          {measure === "yoy" && shown && !shown.length && <Text color="secondary">No year on year values. The series has no clear frequency, or no values a year apart.</Text>}
           <EChart option={option} />
           <SeriesMeta s={s} />
           <VerifyPill c={check} />
@@ -136,10 +137,10 @@ export default function Macro() {
       )}
       <Section title="Find any FRED series">
         <FlexLayout gap={1} align="end" wrap>
-          <FormField><FormFieldLabel>Search FRED (needs your FRED key)</FormFieldLabel><Input value={q} onChange={(e) => setQ((e.target as HTMLInputElement).value)} /></FormField>
+          <FormField><FormFieldLabel>Search FRED (needs your FRED key)</FormFieldLabel><Input inputProps={onEnter(search, !busy && !!q.trim())} value={q} onChange={(e) => setQ((e.target as HTMLInputElement).value)} /></FormField>
           <Button sentiment="accented" disabled={busy || !q.trim()} onClick={search}>Search</Button>
-          <FormField><FormFieldLabel>Or a series ID, for example PCEPI</FormFieldLabel><Input value={id} onChange={(e) => setId((e.target as HTMLInputElement).value)} /></FormField>
-          <Button disabled={busy || !/^[A-Za-z0-9_.-]{1,40}$/.test(id.trim())} onClick={() => load(`fred:${id.trim().toUpperCase()}`)}>Load</Button>
+          <FormField><FormFieldLabel>Or a series ID, for example PCEPI</FormFieldLabel><Input inputProps={onEnter(() => load(`fred:${id.trim().toUpperCase()}`), idReady)} value={id} onChange={(e) => setId((e.target as HTMLInputElement).value)} /></FormField>
+          <Button disabled={!idReady} onClick={() => load(`fred:${id.trim().toUpperCase()}`)}>Load</Button>
         </FlexLayout>
         {hits && (
           <div className="table-wrap" tabIndex={0}><table className="data-table">

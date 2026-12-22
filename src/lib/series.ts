@@ -23,10 +23,10 @@ export class SourceError extends Error {
 export const MAX_POINTS = 2000;
 
 /** Build a series, apply the freshness gate to the latest observation and cap the length. Stale series are refused. */
-export function finishSeries(s: Omit<Series, "latest" | "freshness" | "retrieved">, now: Date = new Date()): Series {
+export function finishSeries(s: Omit<Series, "latest" | "freshness" | "retrieved">, now: Date = new Date(), maxDays?: number): Series {
   const pts = s.points.filter((p) => Number.isFinite(p.value)).sort((a, b) => a.date.localeCompare(b.date));
   const latest = pts.length ? pts[pts.length - 1].date : null;
-  const freshness = checkFresh(latest, now);
+  const freshness = checkFresh(latest, now, maxDays);
   if (!freshness.fresh) {
     throw new SourceError("stale_series", `${s.ref} refused: ${freshness.reason}.`, 422, { ref: s.ref, latest });
   }

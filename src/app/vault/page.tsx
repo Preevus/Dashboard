@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Banner, BannerContent, Button, FlexLayout, FormField, FormFieldHelperText, FormFieldLabel, Input, StackLayout, Text } from "@salt-ds/core";
 import { useVault } from "@/components/Providers";
-import { ErrorBanner, Section, PageHeader } from "@/components/ui";
+import { onEnter, ErrorBanner, Section, PageHeader } from "@/components/ui";
 import { PROVIDERS } from "@/lib/providers";
 
 const keyed = Object.values(PROVIDERS).filter((p) => p.enabled && p.auth !== "none");
@@ -19,6 +19,11 @@ export default function VaultPage() {
     try { await fn(); setMsg(ok); } catch (e) { setErr((e as Error).message); }
   };
 
+  const enter = () => {
+    if (!v.hasVault) { if (pass.length >= 8) run(() => v.create(pass, {}), "Vault created."); }
+    else if (!v.unlocked) run(() => v.unlock(pass), "Unlocked.");
+  };
+
   return (
     <StackLayout gap={3}>
       <PageHeader title="Vault">
@@ -29,7 +34,7 @@ export default function VaultPage() {
       <Section title={v.hasVault ? (v.unlocked ? "Vault unlocked" : "Unlock vault") : "Create vault"}>
         <FormField>
           <FormFieldLabel>Passphrase</FormFieldLabel>
-          <Input inputProps={{ type: "password", autoComplete: "off" }} value={pass} onChange={(e) => setPass((e.target as HTMLInputElement).value)} />
+          <Input inputProps={{ type: "password", autoComplete: "off", ...onEnter(enter) }} value={pass} onChange={(e) => setPass((e.target as HTMLInputElement).value)} />
         </FormField>
         <FlexLayout gap={1}>
           {!v.hasVault && <Button sentiment="accented" disabled={pass.length < 8} onClick={() => run(() => v.create(pass, {}), "Vault created.")}>Create (8+ characters)</Button>}
@@ -50,7 +55,7 @@ export default function VaultPage() {
           <div>
             <Button sentiment="accented" disabled={pass.length < 8} onClick={() => run(() => v.save(pass, { ...v.keys, ...Object.fromEntries(Object.entries(draft).filter(([, x]) => x.trim())) }).then(() => setDraft({})), "Saved and re-encrypted.")}>Save keys</Button>
           </div>
-          <Text color="secondary">Saving re-encrypts with the passphrase typed above.</Text>
+          <Text color="secondary">Saving needs your current passphrase in the box above.</Text>
         </Section>
       )}
     </StackLayout>

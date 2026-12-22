@@ -147,8 +147,10 @@ export function priceOffCurve(par: CurvePoint[], couponPct: number, years: numbe
 export interface DcfInput { fcf: number; growth: number; terminalGrowth: number; rate: number; years: number; cash: number; debt: number; shares: number }
 export function dcf(i: DcfInput): { pvFlows: number; pvTerminal: number; equity: number; perShare: number } {
   if (![i.fcf, i.growth, i.terminalGrowth, i.rate, i.years, i.cash, i.debt, i.shares].every(Number.isFinite)) throw new RangeError("Fill in every input with a number.");
+  if (i.rate <= 0) throw new RangeError("Discount rate must be above zero.");
+  if (i.growth <= -1 || i.terminalGrowth <= -1 || i.growth > 10) throw new RangeError("Growth must be above -100% and no more than 1000% a year.");
   if (i.rate <= i.terminalGrowth) throw new RangeError("Discount rate must be above terminal growth.");
-  if (!Number.isInteger(i.years) || i.years < 1) throw new RangeError("Forecast years must be a whole number of 1 or more.");
+  if (!Number.isInteger(i.years) || i.years < 1 || i.years > 100) throw new RangeError("Forecast years must be a whole number from 1 to 100.");
   if (i.shares <= 0) throw new RangeError("Shares must be above zero.");
   let f = i.fcf, pvFlows = 0;
   for (let y = 1; y <= i.years; y++) { f *= 1 + i.growth; pvFlows += f / (1 + i.rate) ** y; }

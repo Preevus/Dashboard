@@ -1,4 +1,4 @@
-import { SourceError, finishSeries, parseCsv, upstream, type Point, type Series } from "../series";
+import { SourceError, finishSeries, inferFrequency, parseCsv, upstream, type Point, type Series } from "../series";
 
 const CITATION = "Bank of England, Statistical Interactive Database (https://www.bankofengland.co.uk/boeapps/database/). Contains public sector information licensed under the Open Government Licence v3.0.";
 const CODE_RE = /^[A-Za-z0-9]{3,12}$/;
@@ -35,5 +35,5 @@ export async function boeSeries(code: string): Promise<Series> {
     return d && x[col]?.trim() && Number.isFinite(v) ? [{ date: d, value: v }] : [];
   });
   if (!points.length) throw new SourceError("not_found", `Bank of England has no observations for ${c}.`, 404);
-  return finishSeries({ ref: `boe:${c}`, title: BOE_TITLES[c] ? `${BOE_TITLES[c]} (${c})` : `Bank of England ${c}`, citation: CITATION, points });
+  return finishSeries({ ref: `boe:${c}`, title: BOE_TITLES[c] ? `${BOE_TITLES[c]} (${c})` : `Bank of England ${c}`, frequency: inferFrequency(points), citation: CITATION, points });
 }

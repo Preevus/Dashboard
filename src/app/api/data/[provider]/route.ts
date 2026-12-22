@@ -27,9 +27,11 @@ async function resolve(ctx: Ctx): Promise<{ p: Provider } | { res: NextResponse 
 async function forward(req: NextRequest, p: Provider, method: "GET" | "POST", body?: string) {
   const key = req.headers.get("x-provider-key")?.trim() || undefined;
   const sp = req.nextUrl.searchParams;
-  const headers = {
-    "Cache-Control": key || method === "POST" ? "private, no-store" : p.ttl > 0 ? `public, s-maxage=${p.ttl}, stale-while-revalidate=${p.ttl * 2}` : "no-store",
-  };
+  // Only good answers from keyless sources are shared. A cached error would outlive its cause, and an answer to a
+  // request without a key would be served to people who do have one.
+  const cacheFor = (ok: boolean) => ({
+    "Cache-Control": key || method === "POST" ? "private, no-store" : ok && p.auth === "none" && p.ttl > 0 ? `public, s-maxage=${p.ttl}, stale-while-revalidate=${p.ttl * 2}` : "no-store",
+  });
   try {
     const path = sp.get("path");
     if (!path) return fail(400, "missing_path", "Pass ?path=/upstream/path or ?series=ref.");
@@ -71,7 +73,7 @@ async function forward(req: NextRequest, p: Provider, method: "GET" | "POST", bo
     if (buf.byteLength > MAX_BYTES) return fail(502, "too_large", "Upstream response too large.");
     return new NextResponse(buf, {
       status: up.status,
-      headers: { ...headers, "Content-Type": up.headers.get("content-type") ?? "application/octet-stream", "X-Content-Type-Options": "nosniff" },
+      headers: { ...cacheFor(up.ok), "Content-Type": up.headers.get("content-type") ?? "application/octet-stream", "X-Content-Type-Options": "nosniff" },
     });
   } catch (e) {
     if (e instanceof SourceError) return NextResponse.json(e.toJSON(), { status: e.status, headers: { "Cache-Control": "no-store" } });

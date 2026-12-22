@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { Button, FlexLayout, FormField, FormFieldLabel, Input, StackLayout, Text } from "@salt-ds/core";
 import { LWChart } from "@/components/LWChart";
 import { useVault } from "@/components/Providers";
-import { ErrorBanner, ProvenancePill, Section, VerifyPill, PageHeader } from "@/components/ui";
+import { onEnter, ErrorBanner, ProvenancePill, Section, VerifyPill, PageHeader } from "@/components/ui";
 import { barsChain, checkBars, checkQuotes, collectTwo, quoteChain, type Provenance, type Quote } from "@/lib/router";
 import type { Check } from "@/lib/verify";
 import { sma, toLine, type Bar } from "@/lib/transform";
@@ -13,6 +13,7 @@ const serviceOn = process.env.NEXT_PUBLIC_SERVICE_ENABLED === "1";
 export default function ChartStudio() {
   const { keys } = useVault();
   const [symbol, setSymbol] = useState("IBM");
+  const [loaded, setLoaded] = useState("");
   const [bars, setBars] = useState<Bar[]>([]);
   const [quote, setQuote] = useState<Quote | null>(null);
   const [barsProv, setBarsProv] = useState<Provenance | null>(null);
@@ -26,6 +27,7 @@ export default function ChartStudio() {
   async function load() {
     setBusy(true); setErr(null); setBars([]); setQuote(null); setBarsCheck(null); setQuoteCheck(null);
     const sym = symbol.trim().toUpperCase();
+    setLoaded(sym);
     const bc = barsChain(sym, keys, serviceOn);
     const qc = quoteChain(sym, keys, serviceOn);
     if (!bc.length) setErr("No price source available. Add a free Massive, Alpha Vantage or FinImpulse key in the vault.");
@@ -42,12 +44,12 @@ export default function ChartStudio() {
     <StackLayout gap={3}>
       <PageHeader title="Chart studio" />
       <FlexLayout gap={1} align="end">
-        <FormField><FormFieldLabel>Symbol</FormFieldLabel><Input value={symbol} onChange={(e) => setSymbol((e.target as HTMLInputElement).value)} /></FormField>
+        <FormField><FormFieldLabel>Symbol</FormFieldLabel><Input inputProps={onEnter(load, !busy && !!symbol.trim())} value={symbol} onChange={(e) => setSymbol((e.target as HTMLInputElement).value)} /></FormField>
         <Button sentiment="accented" onClick={load} disabled={busy || !symbol.trim()}>Load daily bars</Button>
       </FlexLayout>
       <ErrorBanner message={err} />
-      <Section title={`${symbol.toUpperCase()}${quote ? `, last ${quote.price}` : ""}`}>
-        {quote && <div><span className={`delta ${quote.changePct > 0 ? "up" : quote.changePct < 0 ? "down" : ""}`}>{quote.changePct > 0 ? "▲ +" : quote.changePct < 0 ? "▼ " : ""}{quote.changePct.toFixed(2)}%</span></div>}
+      <Section title={`${loaded || "Price chart"}${quote ? `, last ${quote.price}` : ""}`}>
+        {quote && Number.isFinite(quote.changePct) && <div><span className={`delta ${quote.changePct > 0 ? "up" : quote.changePct < 0 ? "down" : ""}`}>{quote.changePct > 0 ? "▲ +" : quote.changePct < 0 ? "▼ " : ""}{quote.changePct.toFixed(2)}%</span></div>}
         {bars.length ? <LWChart bars={bars} overlay={overlay} /> : <div className="empty">Press <strong>Load daily bars</strong> to see candles with a 20 day moving average, checked against a second source. Needs a free Massive, Alpha Vantage or FinImpulse key in the Vault.</div>}
         <div className="pills">
           <ProvenancePill p={barsProv} />

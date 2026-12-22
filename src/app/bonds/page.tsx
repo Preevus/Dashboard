@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { Button, FlexLayout, FormField, FormFieldLabel, Input, StackLayout } from "@salt-ds/core";
-import { ErrorBanner, Section, PageHeader } from "@/components/ui";
+import { onEnter, ErrorBanner, Section, PageHeader } from "@/components/ui";
 import { priceFromYield, risk, yieldFromPrice, type Bond } from "@/lib/bond";
 
 const num = (s: string) => (s.trim() === "" ? NaN : Number(s));
@@ -36,9 +36,9 @@ export default function Bonds() {
           <FormField><FormFieldLabel>Payments a year</FormFieldLabel><Input value={f.freq} onChange={set("freq")} /></FormField>
         </FlexLayout>
         <FlexLayout gap={1} wrap align="end">
-          <FormField><FormFieldLabel>Price</FormFieldLabel><Input value={f.price} onChange={set("price")} /></FormField>
+          <FormField><FormFieldLabel>Price</FormFieldLabel><Input inputProps={onEnter(() => solve("price"))} value={f.price} onChange={set("price")} /></FormField>
           <Button sentiment="accented" onClick={() => solve("price")}>Solve yield from price</Button>
-          <FormField><FormFieldLabel>Yield %</FormFieldLabel><Input value={f.yld} onChange={set("yld")} /></FormField>
+          <FormField><FormFieldLabel>Yield %</FormFieldLabel><Input inputProps={onEnter(() => solve("yield"))} value={f.yld} onChange={set("yld")} /></FormField>
           <Button onClick={() => solve("yield")}>Price from yield</Button>
         </FlexLayout>
       </Section>

@@ -1,14 +1,20 @@
 "use client";
 import { useState } from "react";
 import { Button, FlexLayout, FormField, FormFieldLabel, Input, StackLayout, Text } from "@salt-ds/core";
-import { ErrorBanner, Section, PageHeader } from "@/components/ui";
+import { onEnter, ErrorBanner, Section, PageHeader } from "@/components/ui";
 import { dcf, impliedGrowth } from "@/lib/analytics";
-import { proxyFetch } from "@/lib/client-fetch";
+import { proxyFetch, shareClass, tracked } from "@/lib/client-fetch";
 import type { Series } from "@/lib/series";
 
 const val = (e: unknown) => (e as { target: HTMLInputElement }).target.value;
 const M = 1e6;
 const CAPEX_TAGS = ["PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets"];
+/** Companies with several share classes leave out the first, so the later ones stand in. */
+const SHARE_TAGS = [
+  ["dei", "EntityCommonStockSharesOutstanding", "Shares as reported at"],
+  ["us-gaap", "CommonStockSharesOutstanding", "All share classes together, from the balance sheet at"],
+  ["us-gaap", "WeightedAverageNumberOfDilutedSharesOutstanding", "Average diluted shares for the quarter to"],
+] as const;
 const millions = (v: number) => `${(v / M).toFixed(0)}m`;
 const FIELDS = [
   ["fcf", "Free cash flow (millions)"], ["growth", "Growth % a year"], ["years", "Forecast years"], ["terminalGrowth", "Terminal growth %"], ["rate", "Discount rate %"],
@@ -32,7 +38,7 @@ export default function Valuation() {
   async function prefill() {
     setBusy(true); setErr(null); setNotes([]);
     setF((x) => ({ ...x, fcf: "", cash: "", debt: "", shares: "", price: "" }));
-    const t = ticker.trim().toUpperCase();
+    const t = shareClass(ticker.trim().toUpperCase());
     const out: string[] = [];
     const attempt = async (label: string, fn: () => Promise<void>) => {
       try { await fn(); } catch (e) { out.push(`${label}: ${(e as Error).message} Enter it by hand.`); }
@@ -60,13 +66,23 @@ export default function Valuation() {
       out.push(`Cash${added.length ? ` plus ${added.join(" and ")}` : ""} as at ${p.date}.${added.length ? "" : " No marketable securities were found for that date."}`);
     });
     await attempt("Market price", async () => {
-      const r = await fetch(`/api/yf?symbol=${encodeURIComponent(t)}`);
+      const r = await tracked("yfinance", t, "/api/yf", `/api/yf?symbol=${encodeURIComponent(t)}`);
       const price = r.ok ? ((await r.json()) as { targets?: { current?: number } }).targets?.current : undefined;
       if (!price) throw new Error("yfinance did not return a price.");
       setF((x) => ({ ...x, price: price.toFixed(2) })); out.push("Market price is from yfinance, an unofficial source, and may be delayed.");
     });
     await attempt("Debt", async () => { const p = await latest(t, "us-gaap", "LongTermDebt", "Q"); put("debt", p.value); out.push(`Long term debt as at ${p.date}. Short term borrowings are not included.`); });
-    await attempt("Shares", async () => { const p = await latest(t, "dei", "EntityCommonStockSharesOutstanding", "Q"); put("shares", p.value); out.push(`Shares as reported at ${p.date}. Check companies with several share classes.`); });
+    await attempt("Shares", async () => {
+      let first: unknown;
+      for (const [taxonomy, tag, note] of SHARE_TAGS) {
+        try {
+          const p = await latest(t, taxonomy, tag, "Q");
+          put("shares", p.value); out.push(`${note} ${p.date}. Check companies with several share classes.`);
+          return;
+        } catch (e) { first ??= e; }
+      }
+      throw first;
+    });
     setNotes(out); setLoaded(t); setBusy(false);
   }
 
@@ -83,7 +99,7 @@ export default function Valuation() {
     const base = { fcf: n("fcf"), growth: n("growth") / 100, terminalGrowth: n("terminalGrowth") / 100, rate: n("rate") / 100, years: n("years"), cash: n("cash"), debt: n("debt"), shares: n("shares") };
     try {
       result = dcf(base);
-      if (n("price") > 0) { market = n("price"); implied = impliedGrowth(base, market); }
+      if (n("price") > 0 && Number.isFinite(n("price"))) { market = n("price"); implied = impliedGrowth(base, market); }
       grid = [-0.01, 0, 0.01].map((dr) => ({ r: base.rate + dr, row: [-0.01, 0, 0.01].map((dg) => {
         const g = base.terminalGrowth + dg;
         try { return { g, v: dcf({ ...base, rate: base.rate + dr, terminalGrowth: g }).perShare }; } catch { return { g, v: null }; }
@@ -97,7 +113,7 @@ export default function Valuation() {
         Starting figures come from SEC filings. Every input is editable. The result depends heavily on your growth and discount rate assumptions, and is not advice.
       </PageHeader>
       <FlexLayout gap={1} align="end">
-        <FormField><FormFieldLabel>US ticker</FormFieldLabel><Input value={ticker} onChange={(e) => setTicker(val(e))} inputProps={{ onKeyDown: (e) => { if (e.key === "Enter" && !busy && ticker.trim()) prefill(); } }} /></FormField>
+        <FormField><FormFieldLabel>US ticker</FormFieldLabel><Input value={ticker} onChange={(e) => setTicker(val(e))} inputProps={onEnter(prefill, !busy && !!ticker.trim())} /></FormField>
         <Button sentiment="accented" onClick={prefill} disabled={busy || !ticker.trim()}>{busy ? "Reading filings" : "Load from SEC"}</Button>
       </FlexLayout>
       {notes.map((x) => <Text key={x} color="secondary">{x}</Text>)}

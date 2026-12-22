@@ -4,7 +4,7 @@ import { Button, FlexLayout, FormField, FormFieldLabel, Input, StackLayout, Text
 import type { EChartsOption } from "echarts";
 import { EChart } from "@/components/EChart";
 import { useVault } from "@/components/Providers";
-import { ErrorBanner, Section, SeriesMeta, PageHeader } from "@/components/ui";
+import { onEnter, ErrorBanner, Section, SeriesMeta, PageHeader } from "@/components/ui";
 import { corr, regression, rollingCorr } from "@/lib/analytics";
 import { proxyFetch } from "@/lib/client-fetch";
 import { parseRef } from "@/lib/refs-client";
@@ -25,7 +25,7 @@ export default function Compare() {
   async function run() {
     setBusy(true); setErr(null); setOut(null);
     try {
-      const get = (ref: string) => { const p = parseRef(ref.trim()); return proxyFetch<Series>(p, { series: ref.trim() }, keys[p]); };
+      const get = async (ref: string) => { const p = parseRef(ref.trim()); return proxyFetch<Series>(p, { series: ref.trim() }, keys[p]); };
       const [x, y] = await Promise.all([get(a), get(b)]);
       setOut({ a: x, b: y });
     } catch (e) { setErr((e as Error).message); }
@@ -68,8 +68,8 @@ export default function Compare() {
         Monthly averages on shared months. Refs look like ust:nominal/10_yr, rba:F1/FIRMMCRTD, boe:IUDBEDR, ecb:EXR/D.USD.EUR.SP00.A or fred:UNRATE.
       </PageHeader>
       <FlexLayout gap={1} align="end" wrap>
-        <FormField className="wide"><FormFieldLabel>Series A (x)</FormFieldLabel><Input value={a} onChange={(e) => setA(val(e))} /></FormField>
-        <FormField className="wide"><FormFieldLabel>Series B (y)</FormFieldLabel><Input value={b} onChange={(e) => setB(val(e))} /></FormField>
+        <FormField className="wide"><FormFieldLabel>Series A (x)</FormFieldLabel><Input inputProps={onEnter(run, !busy)} value={a} onChange={(e) => setA(val(e))} /></FormField>
+        <FormField className="wide"><FormFieldLabel>Series B (y)</FormFieldLabel><Input inputProps={onEnter(run, !busy)} value={b} onChange={(e) => setB(val(e))} /></FormField>
         <Button sentiment="accented" onClick={run} disabled={busy}>Compare</Button>
         <Button appearance="bordered" aria-pressed={changes} onClick={() => setChanges(true)}>Monthly changes</Button>
         <Button appearance="bordered" aria-pressed={!changes} onClick={() => setChanges(false)}>Levels</Button>

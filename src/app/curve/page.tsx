@@ -4,8 +4,9 @@ import { FlexLayout, FormField, FormFieldLabel, Input, StackLayout, Text } from 
 import type { EChartsOption } from "echarts";
 import { EChart } from "@/components/EChart";
 import { ErrorBanner, Section, PageHeader } from "@/components/ui";
-import { CURVES, parseCurveCsv } from "@/lib/adapters/ust";
+import { CURVES, newYearGap, parseCurveCsv } from "@/lib/adapters/ust";
 import { priceOffCurve, type CurvePoint } from "@/lib/analytics";
+import { tracked } from "@/lib/client-fetch";
 import { fmtDate } from "@/lib/format";
 import { todayAEST } from "@/lib/freshness";
 
@@ -25,7 +26,7 @@ const val = (e: unknown) => (e as { target: HTMLInputElement }).target.value;
 
 async function year(y: number): Promise<Row[]> {
   const qs = new URLSearchParams({ path: `/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/${y}/all`, type: CURVES.nominal, field_tdr_date_value: String(y), _format: "csv" });
-  const r = await fetch(`/api/data/ust?${qs}`);
+  const r = await tracked("ust", `Treasury curve ${y}`, "daily-treasury-rates.csv", `/api/data/ust?${qs}`);
   if (!r.ok) throw new Error(`Treasury returned HTTP ${r.status} for ${y}.`);
   return parseCurveCsv(await r.text());
 }
@@ -38,7 +39,7 @@ export default function YieldCurve() {
 
   useEffect(() => {
     const y = Number(todayAEST().slice(0, 4));
-    Promise.all([year(y - 1), year(y)]).then(([a, b]) => setRows([...a, ...b].sort((x, z) => x.date.localeCompare(z.date))), (e: Error) => setErr(e.message));
+    Promise.all([year(y - 1), year(y).catch((e: Error) => { if (newYearGap(todayAEST())) return [] as Row[]; throw e; })]).then(([a, b]) => setRows([...a, ...b].sort((x, z) => x.date.localeCompare(z.date))), (e: Error) => setErr(e.message));
   }, []);
 
   const latest = rows.at(-1);

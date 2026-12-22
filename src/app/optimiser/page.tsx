@@ -10,6 +10,8 @@ import { alignReturns } from "@/lib/returns";
 import { barsChain, withFailover, type Provenance } from "@/lib/router";
 import type { Bar } from "@/lib/transform";
 
+const serviceOn = process.env.NEXT_PUBLIC_SERVICE_ENABLED === "1";
+
 interface Result { weights: Record<string, number>; annual_return: number; annual_volatility: number; return_to_risk: number | null; observations: number; model: string; rm: string; attribution: string }
 
 export default function Optimiser() {
@@ -25,12 +27,16 @@ export default function Optimiser() {
   async function run() {
     setBusy(true); setErr(null); setRes(null); setProvs([]);
     try {
+      // Stop here before spending any free price requests.
+      if (!serviceOn) throw new Error("The optimiser service is not switched on yet. Portfolio lab works out best Sharpe, minimum variance and risk parity weights without it.");
+      const cap = Number(maxW);
+      if (model === "Classic" && !(cap > 0 && cap <= 1)) throw new Error("Max weight must be above 0 and up to 1, for example 0.4 for 40%.");
       const syms = [...new Set(symbols.split(/[,\s]+/).map((s) => s.toUpperCase()).filter(Boolean))].slice(0, 10);
       if (syms.length < 2) throw new Error("Enter at least two symbols.");
       const bars: Record<string, Bar[]> = {};
       const ps: Provenance[] = [];
       for (const s of syms) {
-        const r = await withFailover(`${s} daily bars (optimiser)`, barsChain(s, keys, true));
+        const r = await withFailover(`${s} daily bars (optimiser)`, barsChain(s, keys, true, { adjusted: true }));
         ps.push(r.provenance);
         if (!r.data?.length) throw new Error(`No price data for ${s}.`);
         bars[s] = r.data;
@@ -38,8 +44,7 @@ export default function Optimiser() {
       setProvs(ps);
       const m = alignReturns(bars);
       if (m.data.length < 30) throw new Error(`Only ${m.data.length} shared trading days. Need at least 30.`);
-      const cap = Number(maxW);
-      setRes(await serviceFetch<Result>("optimise", { ...m, model, rm: "MV", obj: model === "Classic" ? "Sharpe" : undefined, ...(model === "Classic" && cap > 0 && cap <= 1 ? { max_weight: cap } : {}) }));
+      setRes(await serviceFetch<Result>("optimise", { ...m, model, rm: "MV", obj: model === "Classic" ? "Sharpe" : undefined, ...(model === "Classic" ? { max_weight: cap } : {}) }));
     } catch (e) { setErr((e as Error).message); }
     setBusy(false);
   }
