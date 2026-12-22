@@ -86,6 +86,11 @@ export const PROVIDERS: Record<string, Provider> = {
     auth: "none", healthPath: "/boeapps/database/_iadb-fromshowcolumns.asp?csv.x=yes&Datefrom=01/Jan/2026&Dateto=now&SeriesCodes=IUDBEDR&CSVF=TN&UsingCodes=Y&VPD=Y&VFD=N", enabled: true, adapter: "boe",
     note: "Keyless. Statistical Interactive Database CSV.",
   },
+  cftc: {
+    ttl: 21600, id: "cftc", label: "CFTC futures positioning", hosts: ["publicreporting.cftc.gov"], base: "https://publicreporting.cftc.gov/resource",
+    auth: "none", healthPath: "/gpe5-46if.json?$limit=1", enabled: true,
+    note: "Keyless. Commitments of Traders reports from the US Commodity Futures Trading Commission.",
+  },
   eodhd: {
     ttl: 0, id: "eodhd", label: "EODHD", hosts: ["eodhd.com"], base: "https://eodhd.com/api",
     auth: "query", keyName: "api_token", healthPath: "/eod/IBM.US?fmt=json&order=d", enabled: true,

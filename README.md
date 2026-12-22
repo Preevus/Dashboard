@@ -78,5 +78,7 @@ All calculations run in the browser.
 | Yield curve | US Treasury par curve, spreads, bond price off bootstrapped zero rates |
 | Compare | Two series on monthly averages: correlation, regression, rolling correlation |
 | Valuation | Discounted cash flow prefilled from SEC filings |
+| Market sentiment | Our own 0 to 100 score from FRED measures, VIX from CBOE, sector rotation and money flow from yfinance prices, futures positioning from the CFTC, curve slope from the US Treasury |
+| US economy | Recession signals, inflation, housing, jobs, growth, rates and debt from FRED, with Treasury rates checked against the US Treasury |
 | Consumer health | Our own 0 to 100 scores (10 year rolling window): US fast pulse and credit panel from FRED, Australia from RBA tables |
 | Fundamentals | Analyst price targets from FinImpulse, Alpha Vantage and, yfinance (the `api/yf.py` Python function on Vercel, unofficial Yahoo data, no key) |

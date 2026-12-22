@@ -8,7 +8,7 @@ import { applyMeasure } from "./transform";
 export type Obs = { date: string; value: number };
 export type Signal = "Leading" | "Coincident" | "Lagging";
 export interface Indicator {
-  id: string; label: string; panel: "pulse" | "credit" | "au"; group: string; signal: Signal; higherIsBetter: boolean; freq: "M" | "Q" | "W";
+  id: string; label: string; panel: "pulse" | "credit" | "au" | "sentiment"; group: string; signal: Signal; higherIsBetter: boolean; freq: "M" | "Q" | "W" | "D";
   transform?: "yoy" | "monthlyAverage" | "monthlyYoy" | "growthGap" | "difference" | "sharePercent"; needs?: string[];
 }
 
@@ -102,6 +102,8 @@ export const AU_INDICATORS: Indicator[] = [
 export const HISTORY_START = "2005-01-01";
 const WINDOW_YEARS = 10;
 const MIN_OBS = 8;
+/** A daily series needs a year of values first, because a few days say nothing about what is normal. */
+const MIN_DAILY = 250;
 
 export const fredIds = (): string[] => [...new Set(INDICATORS.flatMap((i) => i.needs ?? [i.id]))];
 
@@ -145,7 +147,7 @@ export function scoreIndicator(ind: Indicator, series: Obs[]): Scored {
   for (let i = 0; i < series.length; i++) {
     const cutoff = `${Number(series[i].date.slice(0, 4)) - WINDOW_YEARS}${series[i].date.slice(4)}`;
     while (series[from].date <= cutoff) from++;
-    if (i - from + 1 < MIN_OBS) continue;
+    if (i - from + 1 < (ind.freq === "D" ? MIN_DAILY : MIN_OBS)) continue;
     const vals = series.slice(from, i + 1).map((p) => p.value), s = std(vals);
     const z = s > 0 ? (series[i].value - mean(vals)) / s : 0;
     scored.push({ date: series[i].date, z, score: Math.min(100, Math.max(0, 50 + 20 * z * (ind.higherIsBetter ? 1 : -1))) });
