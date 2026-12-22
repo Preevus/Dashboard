@@ -135,7 +135,7 @@ export function prepare(ind: Indicator, data: Record<string, Obs[]>): Obs[] {
   return get(ind.id);
 }
 
-export interface Scored { ind: Indicator; value: number; date: string; z: number; score: number; history: { date: string; score: number }[] }
+export interface Scored { ind: Indicator; value: number; date: string; z: number; score: number; history: { date: string; score: number }[]; /** The scored series, with the average and spread of its latest 10 years. */ series: Obs[]; mean: number; sd: number }
 
 /**
  * Each observation is compared with the 10 years ending on its own date. 50 is that window's average,
@@ -143,18 +143,20 @@ export interface Scored { ind: Indicator; value: number; date: string; z: number
  */
 export function scoreIndicator(ind: Indicator, series: Obs[]): Scored {
   const scored: { date: string; z: number; score: number }[] = [];
+  let avg = 0, sd = 0;
   let from = 0;
   for (let i = 0; i < series.length; i++) {
     const cutoff = `${Number(series[i].date.slice(0, 4)) - WINDOW_YEARS}${series[i].date.slice(4)}`;
     while (series[from].date <= cutoff) from++;
     if (i - from + 1 < (ind.freq === "D" ? MIN_DAILY : MIN_OBS)) continue;
     const vals = series.slice(from, i + 1).map((p) => p.value), s = std(vals);
-    const z = s > 0 ? (series[i].value - mean(vals)) / s : 0;
+    avg = mean(vals); sd = s;
+    const z = s > 0 ? (series[i].value - avg) / s : 0;
     scored.push({ date: series[i].date, z, score: Math.min(100, Math.max(0, 50 + 20 * z * (ind.higherIsBetter ? 1 : -1))) });
   }
   if (!scored.length) throw new RangeError(`${ind.id}: too little history to score.`);
   const last = scored[scored.length - 1];
-  return { ind, value: series[series.length - 1].value, date: last.date, z: last.z, score: last.score, history: scored.map(({ date, score }) => ({ date, score })) };
+  return { ind, value: series[series.length - 1].value, date: last.date, z: last.z, score: last.score, history: scored.map(({ date, score }) => ({ date, score })), series, mean: avg, sd };
 }
 
 export function groupScores(scored: Scored[]): { group: string; score: number; n: number }[] {
