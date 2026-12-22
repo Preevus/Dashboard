@@ -41,7 +41,7 @@ export async function withFailover<T>(label: string, chain: Step<T>[]): Promise<
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 
-export function barsChain(symbol: string, keys: Keys, serviceOn: boolean): Step<Bar[]>[] {
+export function barsChain(symbol: string, keys: Keys, serviceOn: boolean, opts: { adjusted?: boolean } = {}): Step<Bar[]>[] {
   const sym = symbol.toUpperCase();
   const to = iso(new Date());
   const from = iso(new Date(Date.now() - 400 * 86_400_000));
@@ -62,10 +62,15 @@ export function barsChain(symbol: string, keys: Keys, serviceOn: boolean): Step<
   if (keys.eodhd) {
     const code = sym.includes(".") ? sym : `${sym}.US`;
     const path = `/eod/${encodeURIComponent(code)}`;
-    chain.push({ source: "EODHD", path, run: () => guarded("eodhd", async () => eodhdBars(await proxyFetch("eodhd", { path, fmt: "json", from, to }, keys.eodhd))) });
+    chain.push({ source: "EODHD", path, run: () => guarded("eodhd", async () => eodhdBars(await proxyFetch("eodhd", { path, fmt: "json", from, to }, keys.eodhd), opts.adjusted)) });
   }
   if (serviceOn) {
     chain.push({ source: "yfinance (service)", path: `/history?symbol=${sym}`, run: async () => (await serviceFetch<{ bars: Bar[] }>("history", { symbol: sym })).bars });
+  }
+  // For analysis, ask split adjusted sources first. Alpha Vantage free daily prices are unadjusted, so they go last.
+  if (opts.adjusted) {
+    const rank = ["Massive", "EODHD", "yfinance (service)", "FinImpulse", "Alpha Vantage"];
+    chain.sort((a, b) => rank.indexOf(a.source) - rank.indexOf(b.source));
   }
   return chain;
 }

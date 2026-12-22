@@ -89,3 +89,13 @@ def test_quote_and_history_with_fake_yfinance(monkeypatch):
     q = client.get("/quote?symbol=AAPL", headers=H).json()["quote"]
     assert q["changePct"] == pytest.approx(10.0)
     assert client.get("/history?symbol=AAPL", headers=H).json()["bars"][0]["close"] == 1.5
+
+
+def test_targets_cleans_yfinance_values(monkeypatch):
+    class T:
+        analyst_price_targets = {"current": 10.0, "low": 8, "high": float("nan"), "mean": 12.5}
+
+    monkeypatch.setattr(main, "_ticker", lambda s: T())
+    monkeypatch.setenv("SERVICE_TOKEN", "t")
+    r = TestClient(main.app).get("/targets?symbol=AAPL", headers={"x-service-token": "t"})
+    assert r.json()["targets"] == {"current": 10.0, "low": 8.0, "high": None, "mean": 12.5, "median": None}

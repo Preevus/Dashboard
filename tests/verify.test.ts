@@ -126,12 +126,12 @@ describe("FinImpulse proxy", () => {
   const post = (path: string, body: string, key?: string) =>
     POST(new NextRequest(`http://localhost/api/data/finimpulse?path=${encodeURIComponent(path)}`, { method: "POST", body, headers: key ? { "x-provider-key": key } : {} }), { params: Promise.resolve({ provider: "finimpulse" }) });
 
-  it("is enabled, free tier, Bearer auth, one POST path", () => {
+  it("is enabled, free tier, Bearer auth, two POST paths", () => {
     const p = getProvider("finimpulse")!;
     expect(p.enabled).toBe(true);
     expect(p.hosts).toEqual(["api.finimpulse.com"]);
     expect(p.keyPrefix).toBe("Bearer ");
-    expect(p.postPaths).toEqual(["/v1/histories"]);
+    expect(p.postPaths).toEqual(["/v1/histories", "/v1/summary"]);
   });
   it("refuses POST to any other path", async () => expect((await post("/v1/market-price/IBM", "{}")).status).toBe(405));
   it("refuses a non JSON body", async () => expect((await post("/v1/histories", "nope")).status).toBe(400));

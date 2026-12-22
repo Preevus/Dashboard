@@ -1,53 +1,44 @@
 "use client";
-import { useState } from "react";
-import { Badge, Button, StackLayout, Text } from "@salt-ds/core";
-import { useVault } from "@/components/Providers";
-import { Section } from "@/components/ui";
-import { PROVIDERS } from "@/lib/providers";
-import { testProvider, type Health } from "@/lib/health";
+import { useEffect, useState } from "react";
+import { Card, StackLayout, Text } from "@salt-ds/core";
+import { proxyFetch } from "@/lib/client-fetch";
+import type { Series } from "@/lib/series";
 
-export default function Overview() {
-  const { keys, unlocked } = useVault();
-  const [rows, setRows] = useState<Record<string, Health>>({});
-  const [busy, setBusy] = useState<string | null>(null);
+const TILES = [
+  { label: "RBA cash rate", provider: "rba", ref: "rba:F1/FIRMMCRTD", unit: "%" },
+  { label: "US Treasury 2 year", provider: "ust", ref: "ust:nominal/2_yr", unit: "%" },
+  { label: "US Treasury 10 year", provider: "ust", ref: "ust:nominal/10_yr", unit: "%" },
+  { label: "Bank of England Bank Rate", provider: "boe", ref: "boe:IUDBEDR", unit: "%" },
+  { label: "AUD/USD", provider: "rba", ref: "rba:F11.1/FXRUSD", unit: "" },
+  { label: "GBP/USD", provider: "boe", ref: "boe:XUDLUSS", unit: "" },
+];
 
-  async function test(id: string) {
-    setBusy(id);
-    const h = await testProvider(id, keys[id]);
-    setRows((r) => ({ ...r, [id]: h }));
-    setBusy(null);
-  }
-  async function testAll() {
-    for (const id of Object.keys(PROVIDERS)) if (PROVIDERS[id].enabled) await test(id);
-  }
+function Tile({ t }: { t: (typeof TILES)[number] }) {
+  const [s, setS] = useState<Series | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    proxyFetch<Series>(t.provider, { series: t.ref }).then(setS, (e: Error) => setErr(e.message));
+  }, [t]);
+  const last = s?.points.at(-1), prev = s?.points.at(-2);
+  return (
+    <Card>
+      <Text color="secondary">{t.label}</Text>
+      {last ? (
+        <>
+          <div className="big">{last.value}{t.unit}</div>
+          <Text color="secondary">{prev ? `${last.value >= prev.value ? "+" : ""}${(last.value - prev.value).toFixed(4).replace(/\.?0+$/, "")} on prior, ` : ""}{last.date}</Text>
+        </>
+      ) : <Text>{err ?? "Loading"}</Text>}
+    </Card>
+  );
+}
 
+export default function Home() {
   return (
     <StackLayout gap={3}>
-      <Text styleAs="h1" as="h1">Overview</Text>
-      <Section title="Provider health">
-        <Text color="secondary">
-          Run this from a normal network first. Keyed providers use the keys in your unlocked vault{unlocked ? "" : " (vault is locked, so keyed tests will report missing keys)"}.
-        </Text>
-        <div><Button sentiment="accented" onClick={testAll} disabled={!!busy}>Test all</Button></div>
-        <table className="data-table">
-          <thead><tr><th>Provider</th><th>Auth</th><th>Status</th><th className="num">Latency</th><th>Detail</th><th /></tr></thead>
-          <tbody>
-            {Object.values(PROVIDERS).map((p) => {
-              const h = rows[p.id];
-              return (
-                <tr key={p.id}>
-                  <td>{p.label}</td>
-                  <td>{p.auth === "none" ? "Keyless" : "Your key"}</td>
-                  <td>{!p.enabled ? <Badge value="disabled" /> : h ? <Badge value={h.ok ? "ok" : "fail"} /> : <Badge value="untested" />}</td>
-                  <td className="num">{h?.ms ? `${h.ms} ms` : ""}</td>
-                  <td>{h?.detail ?? p.note ?? ""}</td>
-                  <td><Button appearance="transparent" disabled={!p.enabled || busy === p.id} onClick={() => test(p.id)}>Test</Button></td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </Section>
+      <Text styleAs="h1" as="h1">Markets</Text>
+      <Text color="secondary">Latest published values, each from its own source. These tiles are single source. Use Macro for the two source check.</Text>
+      <div className="tiles">{TILES.map((t) => <Tile key={t.ref} t={t} />)}</div>
     </StackLayout>
   );
 }

@@ -65,3 +65,16 @@ FINRA data needs your own credential (`CLIENT_ID:CLIENT_SECRET` as the provider 
 Vercel project `finresearch-dashboard` is connected to this repository and tracks `claude/busy-cerf-kpus5t` for production. Every push to that branch builds and deploys.
 
 Server variables (Vercel, all environments): `SEC_USER_AGENT` (a name and contact for SEC fair access), optional `CLERK_SECRET_KEY`, `SENTRY_AUTH_TOKEN`, `OPTIMISER_URL`, `SERVICE_TOKEN`, `NEXT_PUBLIC_SERVICE_ENABLED`. Provider keys (Finnhub, Massive, Alpha Vantage, FinImpulse, EODHD, FRED, FINRA, OpenFIGI) are entered in the Vault page and never stored on the server.
+
+## Analysis pages
+
+All calculations run in the browser.
+
+| Page | What it does |
+|---|---|
+| Portfolio lab | Risk statistics, efficient frontier, minimum variance, best Sharpe, risk parity, backtest, correlation |
+| Yield curve | US Treasury par curve, spreads, bond price off bootstrapped zero rates |
+| Compare | Two series on monthly averages: correlation, regression, rolling correlation |
+| Valuation | Discounted cash flow prefilled from SEC filings |
+| Consumer health | Our own 0 to 100 score from FRED series, each measured against its history since mid 2012 |
+| Fundamentals | Analyst price targets from FinImpulse, Alpha Vantage and, once the service is deployed, yfinance |

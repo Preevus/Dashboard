@@ -1,6 +1,6 @@
 # optimiser
 
-FastAPI service for the dashboard: Riskfolio-Lib portfolio optimisation (`POST /optimise`) and a yfinance last-tier price fallback (`GET /history`, `GET /quote`). It receives returns matrices and symbols only. It never receives provider API keys.
+FastAPI service for the dashboard: Riskfolio-Lib portfolio optimisation (`POST /optimise`) and a yfinance last-tier price fallback (`GET /history`, `GET /quote`) and analyst price targets (`GET /targets`). It receives returns matrices and symbols only. It never receives provider API keys.
 
 Every route except `/health` needs the `X-Service-Token` header, compared in constant time with the `SERVICE_TOKEN` env var. The Next route `/api/service/[action]` adds the token server side.
 

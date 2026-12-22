@@ -4,7 +4,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 // Optional Python service (Riskfolio, yfinance) on Cloud Run. It never receives provider keys.
-const ACTIONS: Record<string, "GET" | "POST"> = { history: "GET", quote: "GET", optimise: "POST" };
+const ACTIONS: Record<string, "GET" | "POST"> = { history: "GET", quote: "GET", targets: "GET", optimise: "POST" };
 const MAX_BODY = 2 * 1024 * 1024;
 
 const fail = (status: number, error: string, message: string) => NextResponse.json({ error, message }, { status, headers: { "Cache-Control": "no-store" } });

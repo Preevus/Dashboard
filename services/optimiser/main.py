@@ -130,3 +130,16 @@ def quote(symbol: str = Query(pattern=r"^[A-Za-z0-9.\-^=]{1,15}$")) -> dict:
     if not (np.isfinite(price) and np.isfinite(prev)) or prev == 0:
         return {"quote": None, "source": "yfinance"}
     return {"quote": {"price": price, "change": price - prev, "changePct": (price / prev - 1) * 100, "prevClose": prev}, "source": "yfinance"}
+
+
+@app.get("/targets", dependencies=[Depends(require_token)])
+def targets(symbol: str = Query(pattern=r"^[A-Za-z0-9.\-^=]{1,15}$")) -> dict:
+    try:
+        raw = _ticker(symbol).analyst_price_targets or {}
+    except Exception as e:
+        raise HTTPException(502, f"yfinance failed: {type(e).__name__}: {e}") from None
+    clean = {}
+    for k in ("current", "low", "high", "mean", "median"):
+        v = raw.get(k)
+        clean[k] = float(v) if isinstance(v, (int, float)) and math.isfinite(v) and v > 0 else None
+    return {"targets": clean if any(clean.values()) else None, "source": "yfinance"}

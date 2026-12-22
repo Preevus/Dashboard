@@ -101,7 +101,7 @@ export const PROVIDERS: Record<string, Provider> = {
   finimpulse: {
     ttl: 0, id: "finimpulse", label: "FinImpulse", hosts: ["api.finimpulse.com"], base: "https://api.finimpulse.com",
     auth: "header", keyName: "Authorization", keyPrefix: "Bearer ", healthPath: "/v1/market-price/IBM", enabled: true,
-    postPaths: ["/v1/histories"],
+    postPaths: ["/v1/histories", "/v1/summary"],
     note: "Free plan only: 500 requests a month, daily history limited to 1 year. Used as a verification source, never paid tiers.",
     keyHelp: "FinImpulse API token (Bearer) from the free plan. The sandbox token returns dummy data.",
   },

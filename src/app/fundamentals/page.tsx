@@ -3,14 +3,20 @@ import { useState } from "react";
 import { Button, FlexLayout, FormField, FormFieldLabel, Input, StackLayout, Text } from "@salt-ds/core";
 import { useVault } from "@/components/Providers";
 import { ErrorBanner, Section } from "@/components/ui";
-import { proxyFetch } from "@/lib/client-fetch";
+import { proxyFetch, proxyPost, serviceFetch } from "@/lib/client-fetch";
+import { finimpulseTargets, type Targets } from "@/lib/transform";
+import { guarded } from "@/lib/quota";
 
 const FIELDS: [string, string][] = [
   ["Name", "Name"], ["Sector", "Sector"], ["Industry", "Industry"], ["Market cap", "MarketCapitalization"], ["P/E", "PERatio"],
   ["EPS", "EPS"], ["Dividend yield", "DividendYield"], ["Profit margin", "ProfitMargin"], ["52 week high", "52WeekHigh"], ["52 week low", "52WeekLow"],
 ];
 
+const serviceOn = process.env.NEXT_PUBLIC_SERVICE_ENABLED === "1";
+type TargetRow = { source: string; t: Targets | null; note?: string };
+
 export default function Fundamentals() {
+  const [targets, setTargets] = useState<TargetRow[]>([]);
   const { keys } = useVault();
   const [symbol, setSymbol] = useState("IBM");
   const [data, setData] = useState<Record<string, string> | null>(null);
@@ -25,14 +31,42 @@ export default function Fundamentals() {
     } catch (e) { setData(null); setErr((e as Error).message); }
   }
 
+  async function loadTargets() {
+    setTargets([]);
+    const sym = symbol.trim().toUpperCase();
+    const jobs: [string, (() => Promise<Targets | null>) | null, string][] = [
+      ["yfinance", serviceOn ? async () => (await serviceFetch<{ targets: Targets | null }>("targets", { symbol: sym })).targets : null, "Needs the Python service, which is not deployed."],
+      ["FinImpulse", keys.finimpulse ? () => guarded("finimpulse", async () => finimpulseTargets(await proxyPost("finimpulse", "/v1/summary", { symbol: sym }, keys.finimpulse))) : null, "Needs your FinImpulse key in the Vault."],
+      ["Alpha Vantage (mean only)", keys.alphavantage ? () => guarded("alphavantage", async () => {
+        const j = await proxyFetch<Record<string, string>>("alphavantage", { path: "/query", function: "OVERVIEW", symbol: sym }, keys.alphavantage);
+        const mean = Number(j.AnalystTargetPrice);
+        return mean > 0 ? { mean, median: null, low: null, high: null } : null;
+      }) : null, "Needs your Alpha Vantage key in the Vault."],
+    ];
+    setTargets(await Promise.all(jobs.map(async ([source, run, missing]) => {
+      if (!run) return { source, t: null, note: missing };
+      try { const t = await run(); return { source, t, note: t ? undefined : "No target returned." }; }
+      catch (e) { return { source, t: null, note: (e as Error).message }; }
+    })));
+  }
+
   return (
     <StackLayout gap={3}>
       <Text styleAs="h1" as="h1">Fundamentals</Text>
       <FlexLayout gap={1} align="end">
         <FormField><FormFieldLabel>Symbol</FormFieldLabel><Input value={symbol} onChange={(e) => setSymbol((e.target as HTMLInputElement).value)} /></FormField>
         <Button sentiment="accented" onClick={load}>Load overview</Button>
+        <Button onClick={loadTargets}>Load price targets</Button>
       </FlexLayout>
       <ErrorBanner message={err} />
+      {targets.length > 0 && (
+        <Section title="Analyst price targets">
+          <table className="data-table">
+            <thead><tr><th>Source</th><th className="num">Low</th><th className="num">Mean</th><th className="num">Median</th><th className="num">High</th><th>Note</th></tr></thead>
+            <tbody>{targets.map((r) => <tr key={r.source}><td>{r.source}</td><td className="num">{r.t?.low?.toFixed(2)}</td><td className="num">{r.t?.mean?.toFixed(2)}</td><td className="num">{r.t?.median?.toFixed(2)}</td><td className="num">{r.t?.high?.toFixed(2)}</td><td>{r.note}</td></tr>)}</tbody>
+          </table>
+        </Section>
+      )}
       {data && (
         <Section title={`${data.Symbol} company overview (Alpha Vantage)`}>
           <table className="data-table"><tbody>

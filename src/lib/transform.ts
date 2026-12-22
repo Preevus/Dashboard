@@ -46,11 +46,14 @@ export function finimpulseQuote(json: unknown): { price: number; change: number;
 }
 
 /** EODHD /eod/{symbol}?fmt=json. A plain array of { date, open, high, low, close, adjusted_close, volume }. Oldest first. */
-export function eodhdBars(json: unknown): Bar[] {
+export function eodhdBars(json: unknown, adjusted = false): Bar[] {
   if (!Array.isArray(json)) return [];
   return (json as Record<string, unknown>[])
     .filter((r) => typeof r.date === "string")
-    .map((r) => ({ time: r.date as string, open: num(r.open), high: num(r.high), low: num(r.low), close: num(r.close), volume: num(r.volume) }))
+    .map((r) => {
+      const k = adjusted && num(r.adjusted_close) > 0 && num(r.close) > 0 ? num(r.adjusted_close) / num(r.close) : 1;
+      return { time: r.date as string, open: num(r.open) * k, high: num(r.high) * k, low: num(r.low) * k, close: num(r.close) * k, volume: num(r.volume) };
+    })
     .filter((b) => [b.open, b.high, b.low, b.close].every(Number.isFinite))
     .sort((a, b) => a.time.localeCompare(b.time));
 }
@@ -127,4 +130,15 @@ export function applyMeasure(points: { date: string; value: number }[], measure:
     });
   }
   return points.slice(n).filter((_, i) => points[i].value !== 0).map((p, i) => ({ date: p.date, value: (p.value / points[i].value - 1) * 100 }));
+}
+
+export interface Targets { mean: number | null; median: number | null; low: number | null; high: number | null }
+const pos = (v: unknown) => (Number(v) > 0 ? Number(v) : null);
+/** FinImpulse POST /v1/summary analyst fields. Looks in result and result.items[0]. */
+export function finimpulseTargets(json: unknown): Targets | null {
+  const res = (json as { result?: Record<string, unknown> & { items?: Record<string, unknown>[] } } | null)?.result;
+  const r = res?.items?.[0] ?? res;
+  if (!r) return null;
+  const t = { mean: pos(r.target_mean_price), median: pos(r.target_median_price), low: pos(r.target_low_price), high: pos(r.target_high_price) };
+  return Object.values(t).some((v) => v != null) ? t : null;
 }

@@ -5,15 +5,21 @@ import { FlexItem, NavigationItem, Text } from "@salt-ds/core";
 import { AuthBar } from "./AuthBar";
 
 const NAV = [
-  { href: "/", label: "Overview" },
+  { href: "/", label: "Home" },
   { href: "/chart-studio", label: "Chart studio" },
   { href: "/macro", label: "Macro" },
   { href: "/market-structure", label: "Market structure" },
   { href: "/fundamentals", label: "Fundamentals" },
   { href: "/bonds", label: "Bonds" },
+  { href: "/curve", label: "Yield curve" },
+  { href: "/portfolio", label: "Portfolio lab" },
+  { href: "/compare", label: "Compare" },
+  { href: "/valuation", label: "Valuation" },
+  { href: "/consumer", label: "Consumer health" },
   { href: "/identifiers", label: "Identifiers" },
   { href: "/optimiser", label: "Optimiser" },
   { href: "/audit", label: "Audit" },
+  { href: "/health", label: "Source health" },
   { href: "/vault", label: "Vault" },
 ];
 

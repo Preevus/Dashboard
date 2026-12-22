@@ -26,7 +26,7 @@ export async function proxyPost<T = unknown>(provider: string, path: string, bod
 }
 
 /** Calls the optional Python service (Riskfolio, yfinance) through the Next route. The service token never reaches the browser. */
-export async function serviceFetch<T = unknown>(action: "history" | "quote" | "optimise", input: Record<string, string> | object): Promise<T> {
+export async function serviceFetch<T = unknown>(action: "history" | "quote" | "targets" | "optimise", input: Record<string, string> | object): Promise<T> {
   if (action === "optimise") {
     return parse<T>(await fetch("/api/service/optimise", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) }));
   }
