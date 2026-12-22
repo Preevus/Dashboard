@@ -13,7 +13,8 @@ export function EChart({ option }: { option: EChartsOption }) {
       if (disposed || !el.current) return;
       e.registerTheme("fin", CHART_THEME);
       inst = e.init(el.current, "fin");
-      inst.setOption(option, true);
+      const legend = option.legend && !Array.isArray(option.legend) ? { type: "scroll" as const, ...option.legend } : option.legend;
+      inst.setOption(legend ? { ...option, legend } : option, true);
       ro = new ResizeObserver(() => inst?.resize());
       ro.observe(el.current);
     });

@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Button, FlexLayout, FormField, FormFieldLabel, Input, StackLayout, Text } from "@salt-ds/core";
+import { Banner, BannerContent, Button, FlexLayout, FormField, FormFieldHelperText, FormFieldLabel, Input, StackLayout, Text } from "@salt-ds/core";
 import { useVault } from "@/components/Providers";
 import { ErrorBanner, Section, PageHeader } from "@/components/ui";
 import { PROVIDERS } from "@/lib/providers";
@@ -25,7 +25,7 @@ export default function VaultPage() {
         Your provider keys are encrypted in this browser with AES-GCM, using a key derived from your passphrase with PBKDF2 (310,000 iterations). Keys reach the proxy per request in a header and are never stored or logged on the server. Forget the passphrase and the vault cannot be recovered.
       </PageHeader>
       <ErrorBanner message={err} />
-      {msg && <Text>{msg}</Text>}
+      {msg && <Banner status="success"><BannerContent>{msg}</BannerContent></Banner>}
       <Section title={v.hasVault ? (v.unlocked ? "Vault unlocked" : "Unlock vault") : "Create vault"}>
         <FormField>
           <FormFieldLabel>Passphrase</FormFieldLabel>
@@ -43,7 +43,8 @@ export default function VaultPage() {
           {keyed.map((p) => (
             <FormField key={p.id} className="wide">
               <FormFieldLabel>{p.label}{v.keys[p.id] ? " (saved)" : ""}</FormFieldLabel>
-              <Input inputProps={{ type: "password", autoComplete: "off" }} placeholder={p.keyHelp} value={draft[p.id] ?? ""} onChange={(e) => setDraft((d) => ({ ...d, [p.id]: (e.target as HTMLInputElement).value }))} />
+              <Input inputProps={{ type: "password", autoComplete: "off" }} value={draft[p.id] ?? ""} onChange={(e) => setDraft((d) => ({ ...d, [p.id]: (e.target as HTMLInputElement).value }))} />
+              {p.keyHelp && <FormFieldHelperText>{p.keyHelp}</FormFieldHelperText>}
             </FormField>
           ))}
           <div>

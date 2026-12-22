@@ -46,12 +46,15 @@ export default function ChartStudio() {
         <Button sentiment="accented" onClick={load} disabled={busy || !symbol.trim()}>Load daily bars</Button>
       </FlexLayout>
       <ErrorBanner message={err} />
-      <Section title={`${symbol.toUpperCase()}${quote ? `, last ${quote.price} (${quote.changePct.toFixed(2)}%)` : ""}`}>
+      <Section title={`${symbol.toUpperCase()}${quote ? `, last ${quote.price}` : ""}`}>
+        {quote && <div><span className={`delta ${quote.changePct > 0 ? "up" : quote.changePct < 0 ? "down" : ""}`}>{quote.changePct > 0 ? "▲ +" : quote.changePct < 0 ? "▼ " : ""}{quote.changePct.toFixed(2)}%</span></div>}
         {bars.length ? <LWChart bars={bars} overlay={overlay} /> : <div className="empty">Press <strong>Load daily bars</strong> to see candles with a 20 day moving average, checked against a second source. Needs a free Massive, Alpha Vantage or FinImpulse key in the Vault.</div>}
-        <ProvenancePill p={barsProv} />
-        <ProvenancePill p={quoteProv} />
-        <VerifyPill c={barsCheck} />
-        <VerifyPill c={quoteCheck} />
+        <div className="pills">
+          <ProvenancePill p={barsProv} />
+          <ProvenancePill p={quoteProv} />
+          <VerifyPill c={barsCheck} />
+          <VerifyPill c={quoteCheck} />
+        </div>
       </Section>
     </StackLayout>
   );

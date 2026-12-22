@@ -79,7 +79,7 @@ export default function Valuation() {
       {result && (
         <Section title={`Value per share ${result.perShare.toFixed(2)}`}>
           <Text>Forecast cash flows {result.pvFlows.toFixed(0)}m, terminal value {result.pvTerminal.toFixed(0)}m, equity {result.equity.toFixed(0)}m (present values).</Text>
-          <div className="table-wrap"><table className="data-table">
+          <div className="table-wrap" tabIndex={0}><table className="data-table">
             <thead><tr><th>Discount rate / terminal growth</th>{grid[1].row.map((c) => <th key={c.g} className="num">{(c.g * 100).toFixed(1)}%</th>)}</tr></thead>
             <tbody>{grid.map((g) => <tr key={g.r}><th>{(g.r * 100).toFixed(1)}%</th>{g.row.map((c) => <td key={c.g} className="num">{c.v == null ? "n/a" : c.v.toFixed(2)}</td>)}</tr>)}</tbody>
           </table></div>

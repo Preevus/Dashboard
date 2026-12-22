@@ -2,11 +2,11 @@
 :root {
   --fin-navy: #0a1a33;
   --fin-navy-2: #14294d;
-  --fin-page: #e6ecf5;
+  --fin-page: #d8e1ef;
   --fin-card: #ffffff;
   --fin-ink: #0b1526;
-  --fin-ink-2: #35445c;
-  --fin-line: #b4c0d3;
+  --fin-ink-2: #22304a;
+  --fin-line: #7f91b0;
   --fin-blue: #0050c8;
   --fin-blue-dark: #003a94;
   --fin-blue-soft: #e0ecff;
@@ -57,8 +57,11 @@ body { margin: 0; color: var(--fin-ink); font-family: var(--salt-text-fontFamily
 
 /* Cards */
 .page .saltCard { background: var(--fin-card); border: 1px solid var(--fin-line); border-radius: 10px; box-shadow: 0 2px 8px rgb(10 26 51 / 0.10); min-width: 0; }
-.section-title { margin: -4px 0 0; padding-bottom: 8px; border-bottom: 3px solid var(--fin-blue-soft); font-size: 17px; font-weight: 700; color: var(--fin-navy); }
+.section-title { margin: -4px 0 0; padding-bottom: 8px; border-bottom: 3px solid var(--fin-blue); font-size: 17px; font-weight: 700; color: var(--fin-navy); }
 .group-title { margin: 8px 0 0; font-size: 20px; font-weight: 700; color: var(--fin-navy); }
+
+.page .saltText-secondary, .page .saltText.saltFormFieldLabel { color: var(--fin-ink-2); }
+.section-title, .group-title { color: var(--fin-navy); }
 
 /* Buttons: solid blue for actions, outlined blue for choices, solid navy for the selected choice. */
 .page .saltButton { height: auto; min-height: var(--salt-size-base); white-space: normal; flex-shrink: 0; border-radius: 6px; text-transform: none; letter-spacing: 0; font-weight: 600; }
@@ -133,6 +136,11 @@ body { margin: 0; color: var(--fin-ink); font-family: var(--salt-text-fontFamily
 .picker-group h3 { margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--group, var(--fin-blue)); }
 .page .picker-group .saltButton { justify-content: flex-start; text-align: left; min-height: 36px; height: auto; }
 
+.pills { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+.table-wrap { background: linear-gradient(to right, transparent, #fff 55%) right / 32px 100% no-repeat local, radial-gradient(farthest-side at 100% 50%, rgb(10 26 51 / 0.35), transparent) right / 14px 100% no-repeat scroll; }
+.table-wrap .data-table tbody th { position: sticky; left: 0; background: #fff; }
+.table-wrap .data-table tbody tr:nth-child(even) th { background: #f0f4fa; }
+@media (max-width: 900px) { .page .saltButton, .page .saltInput, .select { min-height: 44px; } }
 .empty { border: 2px dashed #66758f; border-radius: 10px; padding: 20px; background: var(--fin-blue-soft); color: var(--fin-ink); }
 details.source summary { cursor: pointer; color: var(--fin-blue); font-weight: 600; }
 details.source p { margin: 6px 0 0; color: var(--fin-ink-2); }

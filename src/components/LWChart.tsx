@@ -18,5 +18,5 @@ export function LWChart({ bars, overlay }: { bars: Bar[]; overlay?: LinePoint[] 
     });
     return () => { off = true; cleanup(); };
   }, [bars, overlay]);
-  return <div ref={el} className="chart" role="img" aria-label="Price chart" />;
+  return <div ref={el} className="chart" role="group" aria-label="Price chart" />;
 }

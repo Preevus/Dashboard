@@ -29,7 +29,7 @@ export default function HealthPage() {
           Keyed providers use the keys in your unlocked vault{unlocked ? "" : " (vault is locked, so keyed tests will report missing keys)"}.
         </Text>
         <div><Button sentiment="accented" onClick={testAll} disabled={!!busy}>Test all</Button></div>
-        <div className="table-wrap"><table className="data-table stack">
+        <div className="table-wrap" tabIndex={0}><table className="data-table stack">
           <thead><tr><th>Provider</th><th>Auth</th><th>Status</th><th className="num">Latency</th><th>Detail</th><th>Action</th></tr></thead>
           <tbody>
             {Object.values(PROVIDERS).map((p) => {

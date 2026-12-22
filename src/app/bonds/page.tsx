@@ -45,7 +45,7 @@ export default function Bonds() {
       <ErrorBanner message={err} />
       {out && (
         <Section title="Result">
-          <div className="table-wrap"><table className="data-table"><tbody>
+          <div className="table-wrap" tabIndex={0}><table className="data-table"><tbody>
             <tr><th>Yield to maturity</th><td className="num">{(out.y * 100).toFixed(4)}%</td></tr>
             <tr><th>Price</th><td className="num">{out.p.toFixed(4)}</td></tr>
             <tr><th>Macaulay duration</th><td className="num">{out.r.macaulay.toFixed(4)} years</td></tr>

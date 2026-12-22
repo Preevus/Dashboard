@@ -45,7 +45,7 @@ export default function Identifiers() {
       {note && <Text color="secondary">{note}</Text>}
       {rows && rows.length > 0 && (
         <Section title="Matches">
-          <div className="table-wrap"><table className="data-table">
+          <div className="table-wrap" tabIndex={0}><table className="data-table">
             <thead><tr><th>FIGI</th><th>Name</th><th>Ticker</th><th>Exchange</th><th>Type</th><th>Sector</th><th>Composite FIGI</th></tr></thead>
             <tbody>{rows.map((r) => <tr key={r.figi}><td><code>{r.figi}</code></td><td>{r.name}</td><td>{r.ticker}</td><td>{r.exchCode}</td><td>{r.securityType}</td><td>{r.marketSector}</td><td><code>{r.compositeFIGI}</code></td></tr>)}</tbody>
           </table></div>

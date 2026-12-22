@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { Button, FlexLayout, FormField, FormFieldLabel, Input, StackLayout, Text } from "@salt-ds/core";
 import type { EChartsOption } from "echarts";
 import { EChart } from "@/components/EChart";
+import { fmtDate } from "@/lib/format";
 import { useVault } from "@/components/Providers";
 import { ErrorBanner, ProvenancePill, Section, PageHeader } from "@/components/ui";
 import { backtest, columns, corr, equity, frontier, portfolioReturns, projectCapped, riskParity, stats } from "@/lib/analytics";
@@ -62,7 +63,7 @@ export default function PortfolioLab() {
 
   const charts = useMemo(() => model && ({
     frontier: {
-      tooltip: { trigger: "item" }, legend: { top: 0 }, grid: { left: 56, right: 24, top: 40, bottom: 48 },
+      tooltip: { trigger: "item" }, legend: { top: 0 }, grid: { left: 56, right: 24, top: 64, bottom: 48 },
       xAxis: { type: "value", name: "Volatility %", nameLocation: "middle", nameGap: 28, scale: true }, yAxis: { type: "value", name: "Return %", scale: true },
       series: [
         { name: "Efficient frontier", type: "line", showSymbol: false, data: model.f.points.map((x) => [+(x.vol * 100).toFixed(2), +(x.ret * 100).toFixed(2)]) },
@@ -101,8 +102,8 @@ export default function PortfolioLab() {
       {set?.p.warnings.map((w) => <ErrorBanner key={w} message={w} />)}
       {model && charts && set && (
         <>
-          <Section title={`Risk and return, ${set.p.matrix.data.length} daily observations from ${set.p.matrix.dates[0]} to ${set.p.matrix.dates.at(-1)}`}>
-            <div className="table-wrap"><table className="data-table">
+          <Section title={`Risk and return, ${set.p.matrix.data.length} daily observations from ${fmtDate(set.p.matrix.dates[0])} to ${fmtDate(set.p.matrix.dates.at(-1) ?? "")}`}>
+            <div className="table-wrap" tabIndex={0}><table className="data-table">
               <thead><tr><th>Portfolio</th>{model.syms.map((s) => <th key={s} className="num">{s}</th>)}<th className="num">Return</th><th className="num">Volatility</th><th className="num">Sharpe</th><th className="num">Max drawdown</th><th className="num">1 day VaR 95</th><th className="num">1 day CVaR 95</th></tr></thead>
               <tbody>{model.books.map((b) => (
                 <tr key={b.name}><th>{b.name}</th>{b.w.map((w, i) => <td key={i} className="num">{pct(w)}</td>)}
@@ -114,7 +115,7 @@ export default function PortfolioLab() {
           </Section>
           <Section title="Efficient frontier"><EChart option={charts.frontier} /></Section>
           <Section title="Backtest, growth of 1, rebalanced every 21 trading days"><EChart option={charts.growth} /><Text color="secondary">Optimised weights are fitted on the same period they are tested on, so they look better here than they would going forward.</Text></Section>
-          <Section title="Correlation"><EChart option={charts.heat} />{set.p.provenance.map((p, i) => <ProvenancePill key={i} p={p} name={set.p.names[i]} />)}</Section>
+          <Section title="Correlation"><EChart option={charts.heat} /><div className="pills">{set.p.provenance.map((p, i) => <ProvenancePill key={i} p={p} name={set.p.names[i]} />)}</div></Section>
         </>
       )}
     </StackLayout>

@@ -53,7 +53,7 @@ export default function Optimiser() {
   return (
     <StackLayout gap={3}>
       <PageHeader title="Optimiser">
-        Prices come through the failover chain with your keys, then only a returns matrix goes to the Riskfolio service. The service never sees your keys. Needs OPTIMISER_URL and SERVICE_TOKEN on the server. Historical optimisation is a model output, not advice.
+        Finds portfolio weights from past daily prices. Your keys are not sent to the optimiser. The optimiser service is not switched on yet, so Optimise will report an error. A historical model result is not advice.
       </PageHeader>
       <FlexLayout gap={1} align="end" wrap>
         <FormField className="wide"><FormFieldLabel>Symbols (2 to 10)</FormFieldLabel><Input value={symbols} onChange={(e) => setSymbols((e.target as HTMLInputElement).value)} /></FormField>
@@ -67,7 +67,7 @@ export default function Optimiser() {
         <Section title={`${res.model} weights (${res.observations} daily observations)`}>
           <EChart option={option} />
           <Text>Annualised return {(res.annual_return * 100).toFixed(1)}%, volatility {(res.annual_volatility * 100).toFixed(1)}%{res.return_to_risk != null ? `, return to risk ${res.return_to_risk.toFixed(2)}` : ""}. In sample, historical simple returns. {res.attribution}</Text>
-          {provs.map((p, i) => <ProvenancePill key={i} p={p} />)}
+          <div className="pills">{provs.map((p, i) => <ProvenancePill key={i} p={p} />)}</div>
         </Section>
       )}
     </StackLayout>

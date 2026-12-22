@@ -58,7 +58,7 @@ export function ProvenancePill({ p, name }: { p: Provenance | null; name?: strin
         </Button>
       </div>
       {open && (
-        <div className="table-wrap"><table className="data-table">
+        <div className="table-wrap" tabIndex={0}><table className="data-table">
           <thead><tr><th>Source</th><th>HTTP path</th><th>Result</th><th className="num">ms</th></tr></thead>
           <tbody>
             {p.attempts.map((a, i) => (
@@ -94,7 +94,7 @@ export function VerifyPill({ c }: { c: Check | null }) {
             </Text>
           )}
           {c.rows.length > 1 && (
-            <div className="table-wrap"><table className="data-table">
+            <div className="table-wrap" tabIndex={0}><table className="data-table">
               <thead><tr><th>Date</th><th className="num">{c.primary}</th><th className="num">{c.secondary}</th><th className="num">Gap</th><th>Within tolerance</th></tr></thead>
               <tbody>
                 {c.rows.slice(-12).reverse().map((r) => (

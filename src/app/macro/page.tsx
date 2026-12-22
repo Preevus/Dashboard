@@ -134,7 +134,7 @@ export default function Macro() {
           <Button disabled={busy || !/^[A-Za-z0-9_.-]{1,40}$/.test(id.trim())} onClick={() => load(`fred:${id.trim().toUpperCase()}`)}>Load</Button>
         </FlexLayout>
         {hits && (
-          <div className="table-wrap"><table className="data-table">
+          <div className="table-wrap" tabIndex={0}><table className="data-table">
             <thead><tr><th>ID</th><th>Title</th><th>Freq</th><th>Units</th><th>Last</th><th></th></tr></thead>
             <tbody>
               {hits.map((h) => (
