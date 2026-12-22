@@ -4,13 +4,6 @@ import { withSentryConfig } from "@sentry/nextjs/config";
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   skipTrailingSlashRedirect: true,
-  async rewrites() {
-    // PostHog reverse proxy so ad blockers and CSP stay out of the way.
-    return [
-      { source: "/ph/static/:path*", destination: "https://us-assets.i.posthog.com/static/:path*" },
-      { source: "/ph/:path*", destination: "https://us.i.posthog.com/:path*" },
-    ];
-  },
 };
 
 export default process.env.SENTRY_ORG && process.env.SENTRY_PROJECT

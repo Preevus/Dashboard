@@ -1,9 +1,12 @@
 "use client";
 import { useState } from "react";
-import { Button, FlexLayout, FormField, FormFieldLabel, Input, StackLayout, Text } from "@salt-ds/core";
+import { Button, FormField, FormFieldLabel, Input, Text } from "@salt-ds/core";
+import { Empty, Verdict } from "@/components/summary";
 import { onEnter, ErrorBanner, Section, PageHeader } from "@/components/ui";
 import { dcf, impliedGrowth } from "@/lib/analytics";
 import { proxyFetch, shareClass, tracked } from "@/lib/client-fetch";
+import { num } from "@/lib/catalog";
+import { fmtBig, fmtDate } from "@/lib/format";
 import type { Series } from "@/lib/series";
 
 const val = (e: unknown) => (e as { target: HTMLInputElement }).target.value;
@@ -15,12 +18,11 @@ const SHARE_TAGS = [
   ["us-gaap", "CommonStockSharesOutstanding", "All share classes together, from the balance sheet at"],
   ["us-gaap", "WeightedAverageNumberOfDilutedSharesOutstanding", "Average diluted shares for the quarter to"],
 ] as const;
-const millions = (v: number) => `${(v / M).toFixed(0)}m`;
-const FIELDS = [
-  ["fcf", "Free cash flow (millions)"], ["growth", "Growth % a year"], ["years", "Forecast years"], ["terminalGrowth", "Terminal growth %"], ["rate", "Discount rate %"],
-  ["cash", "Cash and securities (millions)"], ["debt", "Debt (millions)"], ["shares", "Shares (millions)"], ["price", "Market price per share"],
-] as const;
-type Key = (typeof FIELDS)[number][0];
+const millions = (v: number) => fmtBig(String(v));
+const fromM = (v: number) => fmtBig(String(v * M));
+const VIEWS = [["growth", "Growth % a year"], ["years", "Forecast years"], ["terminalGrowth", "Growth after that %"], ["rate", "Return you want % (discount rate)"]] as const;
+const FACTS = [["fcf", "Free cash flow (millions)"], ["cash", "Cash and securities (millions)"], ["debt", "Debt (millions)"], ["shares", "Shares (millions)"], ["price", "Market price per share"]] as const;
+type Key = (typeof VIEWS)[number][0] | (typeof FACTS)[number][0];
 
 async function latest(ticker: string, taxonomy: string, tag: string, freq: "A" | "Q") {
   const s = await proxyFetch<Series>("sec", { series: `sec:${ticker}/${taxonomy}/${tag}?freq=${freq}` });
@@ -37,7 +39,7 @@ export default function Valuation() {
   const [currency, setCurrency] = useState("USD");
 
   async function prefill() {
-    setBusy(true); setErr(null); setNotes([]); setCurrency("USD");
+    setBusy(true); setErr(null); setNotes([]); setLoaded(""); setCurrency("USD");
     let cur = "";
     // Foreign companies can report in another currency, so amounts in different currencies are never mixed.
     const money = async (tag: string, freq: "A" | "Q") => {
@@ -58,9 +60,9 @@ export default function Valuation() {
       // Companies file capital spending under either label (Newmont uses the second), so take the one for the same year.
       const found = await Promise.all(CAPEX_TAGS.map((tag) => money(tag, "A").catch(() => null)));
       const capex = found.find((x) => x?.date === cfo.date);
-      if (!capex) throw new Error(`No capital spending figure was found for the year to ${cfo.date}.`);
+      if (!capex) throw new Error(`No capital spending figure was found for the year to ${fmtDate(cfo.date)}.`);
       put("fcf", cfo.value - capex.value);
-      out.push(`Free cash flow is operating cash flow (${millions(cfo.value)}) less capital spending (${millions(capex.value)}) for the year to ${cfo.date}.`);
+      out.push(`Free cash flow is operating cash flow (${millions(cfo.value)}) less capital spending (${millions(capex.value)}) for the year to ${fmtDate(cfo.date)}.`);
     });
     await attempt("Cash", async () => {
       const p = await money("CashAndCashEquivalentsAtCarryingValue", "Q");
@@ -72,7 +74,7 @@ export default function Valuation() {
         if (m && m.date === p.date) { total += m.value; added.push(name); }
       }
       put("cash", total);
-      out.push(`Cash${added.length ? ` plus ${added.join(" and ")}` : ""} as at ${p.date}.${added.length ? "" : " No marketable securities were found for that date."}`);
+      out.push(`Cash${added.length ? ` plus ${added.join(" and ")}` : ""} as at ${fmtDate(p.date)}.${added.length ? "" : " No marketable securities were found for that date."}`);
     });
     if (cur && cur !== "USD") out.push(`${t} reports in ${cur} and its US price is in US dollars, so the price was not filled in. To compare, enter a price in ${cur}.`);
     else await attempt("Market price", async () => {
@@ -81,13 +83,13 @@ export default function Valuation() {
       if (!price) throw new Error("yfinance did not return a price.");
       setF((x) => ({ ...x, price: price.toFixed(2) })); out.push("Market price is from yfinance, an unofficial source, and may be delayed.");
     });
-    await attempt("Debt", async () => { const p = await money("LongTermDebt", "Q"); put("debt", p.value); out.push(`Long term debt as at ${p.date}. Short term borrowings are not included.`); });
+    await attempt("Debt", async () => { const p = await money("LongTermDebt", "Q"); put("debt", p.value); out.push(`Long term debt as at ${fmtDate(p.date)}. Short term borrowings are not included.`); });
     await attempt("Shares", async () => {
       let first: unknown;
       for (const [taxonomy, tag, note] of SHARE_TAGS) {
         try {
           const p = await latest(t, taxonomy, tag, "Q");
-          put("shares", p.value); out.push(`${note} ${p.date}. Check companies with several share classes, and foreign companies, where one US listed share can stand for several ordinary shares.`);
+          put("shares", p.value); out.push(`${note} ${fmtDate(p.date)}. Check companies with several share classes, and foreign companies, where one US listed share can stand for several ordinary shares.`);
           return;
         } catch (e) { first ??= e; }
       }
@@ -117,38 +119,46 @@ export default function Valuation() {
     } catch (e) { problem = (e as Error).message; }
   }
 
+  const field = ([k, label]: readonly [Key, string]) => <FormField key={k}><FormFieldLabel>{label}</FormFieldLabel><Input value={f[k]} onChange={(e) => { const v = val(e); setF((x) => ({ ...x, [k]: v })); }} /></FormField>;
+  const gap = result && market !== null ? (result.perShare / market - 1) * 100 : null, later = result ? result.pvTerminal / (result.pvFlows + result.pvTerminal) : 0, cur = currency === "USD" ? "" : ` ${currency}`;
   return (
-    <StackLayout gap={3}>
-      <PageHeader title="Discounted cash flow">
-        Starting figures come from SEC filings. Every input is editable. The result depends heavily on your growth and discount rate assumptions, and is not advice.
-      </PageHeader>
-      <FlexLayout gap={1} align="end" wrap>
+    <div className="health">
+      <PageHeader title="What is it worth?">Adds up a company&apos;s future cash, in today&apos;s money, and compares that with its share price. Company figures come from SEC filings. The answer depends heavily on your growth and return assumptions, and is not advice.</PageHeader>
+      <div className="form-row">
         <FormField><FormFieldLabel>US ticker</FormFieldLabel><Input value={ticker} onChange={(e) => setTicker(val(e))} inputProps={onEnter(prefill, !busy && !!ticker.trim())} /></FormField>
         <Button sentiment="accented" onClick={prefill} disabled={busy || !ticker.trim()}>{busy ? "Reading filings" : "Load from SEC"}</Button>
-      </FlexLayout>
-      {notes.map((x) => <Text key={x} color="secondary">{x}</Text>)}
-      <Section title={loaded ? `Inputs for ${loaded}` : "Inputs"}>
-        <FlexLayout gap={1} wrap align="end">
-          {FIELDS.map(([k, label]) => <FormField key={k}><FormFieldLabel>{label}</FormFieldLabel><Input value={f[k]} onChange={(e) => { const v = val(e); setF((x) => ({ ...x, [k]: v })); }} /></FormField>)}
-        </FlexLayout>
-      </Section>
+      </div>
       <ErrorBanner message={err ?? problem} />
-      {noValue && <Section title="No value per share"><Text>{noValue}</Text></Section>}
+      {!loaded && !busy && !result && <Empty title="Enter a ticker to start"><p>The company&apos;s cash flow, cash, debt and share count fill in from its latest filings, and the price from Yahoo Finance. No key is needed. You can also type every figure yourself below.</p></Empty>}
+      {noValue && <Empty title="No value per share"><p>{noValue}</p></Empty>}
       {result && (
-        <Section title={`Value per share ${result.perShare.toFixed(2)}${currency === "USD" ? "" : ` ${currency}`}`}>
-          {market !== null && (
-            <Text>
-              <strong>Market price {market.toFixed(2)}.</strong> With your inputs the model is {Math.abs((result.perShare / market - 1) * 100).toFixed(0)}% {result.perShare < market ? "below" : "above"} it.
-              {implied === null ? " No growth rate between -50% and 100% a year matches the price." : ` The price matches ${(implied * 100).toFixed(1)}% free cash flow growth a year for ${f.years} years, with the same discount and terminal rates. You entered ${f.growth}%.`}
-            </Text>
-          )}
-          <Text>Forecast cash flows {result.pvFlows.toFixed(0)}m, terminal value {result.pvTerminal.toFixed(0)}m, equity {result.equity.toFixed(0)}m (present values).</Text>
-          <div className="table-wrap" tabIndex={0}><table className="data-table">
-            <thead><tr><th>Discount rate / terminal growth</th>{grid[1].row.map((c) => <th key={c.g} className="num">{(c.g * 100).toFixed(1)}%</th>)}</tr></thead>
-            <tbody>{grid.map((g) => <tr key={g.r}><th>{(g.r * 100).toFixed(1)}%</th>{g.row.map((c) => <td key={c.g} className="num">{c.v == null ? "n/a" : c.v.toFixed(2)}</td>)}</tr>)}</tbody>
+        <Verdict label="Valuation summary" title={<>
+          <span>With your assumptions {loaded || "this company"} is worth <em>{num(result.perShare)}{cur}</em> a share. </span>
+          {gap !== null && <span>That is <em className={gap >= 0 ? "good" : "weak"}>{num(Math.abs(gap), 0)}% {gap >= 0 ? "above" : "below"}</em> the market price of {num(market!)}. </span>}
+        </>} stats={[
+          ...(implied !== null ? [{ label: "Growth the price assumes", value: `${num(implied * 100, 1)}% a year`, note: `you entered ${f.growth}% for ${f.years} years` }] : []),
+          { label: "Value of the company", value: fromM(result.equity), note: "after cash and debt" },
+          { label: "From the years after the forecast", value: `${num(later * 100, 0)}%`, note: "of the cash value" },
+        ]}>
+          {market !== null && <p className="verdict-text">{implied === null ? "No growth rate between -50% and 100% a year matches the price." : implied * 100 > n("growth") ? `The market is counting on faster growth than you are. If ${num(implied * 100, 1)}% a year looks too high to you, the share looks dear.` : `The market is counting on slower growth than you are. If ${f.growth}% a year is realistic, the share looks cheap.`}</p>}
+        </Verdict>
+      )}
+      <div className="split">
+        <Section title="Your assumptions"><div className="form-row">{VIEWS.map(field)}</div><Text color="secondary">Growth is how fast free cash flow rises each year. Change any of these and the answer updates at once.</Text></Section>
+        <Section title={loaded ? `Company figures for ${loaded}` : "Company figures"}>
+          <div className="form-row">{FACTS.map(field)}</div>
+          {notes.length > 0 && <details className="source" open={notes.some((x) => x.endsWith("Enter it by hand."))}><summary>Where these figures came from</summary>{notes.map((x) => <p key={x}>{x}</p>)}</details>}
+        </Section>
+      </div>
+      {result && (
+        <Section title="If your assumptions are a little off">
+          <div className="table-wrap" tabIndex={0}><table className="data-table grid-table">
+            <thead><tr><th>Return you want</th>{grid[1].row.map((c) => <th key={c.g} className="num">{(c.g * 100).toFixed(1)}% growth after</th>)}</tr></thead>
+            <tbody>{grid.map((g, i) => <tr key={g.r}><th scope="row">{(g.r * 100).toFixed(1)}%</th>{g.row.map((c, j) => <td key={c.g} className={`num ${c.v === null || market === null ? "" : c.v >= market ? "above" : "below"}${i === 1 && j === 1 ? " base" : ""}`}>{c.v == null ? "n/a" : num(c.v)}</td>)}</tr>)}</tbody>
           </table></div>
+          <Text color="secondary">Value per share when the return you want and the later growth each move by 1 point. {market !== null ? "Green is above the market price and red is below it. " : ""}The outlined box is your own case. Forecast cash is worth {fromM(result.pvFlows)} today and the years after it {fromM(result.pvTerminal)}.</Text>
         </Section>
       )}
-    </StackLayout>
+    </div>
   );
 }

@@ -1,10 +1,12 @@
 "use client";
 import { useMemo, useState } from "react";
-import { Button, FlexLayout, FormField, FormFieldLabel, Input, StackLayout, Text } from "@salt-ds/core";
+import Link from "next/link";
+import { Button, FormField, FormFieldLabel, Input, StackLayout, Text } from "@salt-ds/core";
 import type { EChartsOption } from "echarts";
 import { EChart } from "@/components/EChart";
 import { useVault } from "@/components/Providers";
-import { ErrorBanner, ProvenancePill, Section, PageHeader } from "@/components/ui";
+import { Empty, Switch } from "@/components/summary";
+import { onEnter, ErrorBanner, ProvenancePill, Section, PageHeader } from "@/components/ui";
 import { serviceFetch } from "@/lib/client-fetch";
 import { alignReturns } from "@/lib/returns";
 import { barsChain, withFailover, type Provenance } from "@/lib/router";
@@ -18,7 +20,7 @@ export default function Optimiser() {
   const { keys } = useVault();
   const [symbols, setSymbols] = useState("AAPL, MSFT, JNJ, XOM");
   const [model, setModel] = useState<"Classic" | "HRP">("Classic");
-  const [maxW, setMaxW] = useState("0.4");
+  const [maxW, setMaxW] = useState("40");
   const [res, setRes] = useState<Result | null>(null);
   const [provs, setProvs] = useState<Provenance[]>([]);
   const [err, setErr] = useState<string | null>(null);
@@ -29,8 +31,8 @@ export default function Optimiser() {
     try {
       // Stop here before spending any free price requests.
       if (!serviceOn) throw new Error("The optimiser service is not switched on yet. Portfolio lab works out best Sharpe, minimum variance and risk parity weights without it.");
-      const cap = Number(maxW);
-      if (model === "Classic" && !(cap > 0 && cap <= 1)) throw new Error("Max weight must be above 0 and up to 1, for example 0.4 for 40%.");
+      const cap = Number(maxW) / 100;
+      if (model === "Classic" && !(cap > 0 && cap <= 1)) throw new Error("Largest weight must be above 0 and up to 100, for example 40.");
       const syms = [...new Set(symbols.split(/[,\s]+/).map((s) => s.toUpperCase()).filter(Boolean))].slice(0, 10);
       if (syms.length < 2) throw new Error("Enter at least two symbols.");
       const bars: Record<string, Bar[]> = {};
@@ -57,16 +59,20 @@ export default function Optimiser() {
 
   return (
     <StackLayout gap={3}>
-      <PageHeader title="Optimiser">
-        Finds portfolio weights from past daily prices. Your keys are not sent to the optimiser. The optimiser service is not switched on yet, so Optimise will report an error. A historical model result is not advice.
-      </PageHeader>
-      <FlexLayout gap={1} align="end" wrap>
-        <FormField className="wide"><FormFieldLabel>Symbols (2 to 10)</FormFieldLabel><Input value={symbols} onChange={(e) => setSymbols((e.target as HTMLInputElement).value)} /></FormField>
-        <FormField><FormFieldLabel>Max weight (Classic)</FormFieldLabel><Input value={maxW} onChange={(e) => setMaxW((e.target as HTMLInputElement).value)} /></FormField>
-        <Button appearance="bordered" aria-pressed={model === "Classic"} onClick={() => setModel("Classic")}>Max Sharpe</Button>
-        <Button appearance="bordered" aria-pressed={model === "HRP"} onClick={() => setModel("HRP")}>Hierarchical risk parity</Button>
-        <Button sentiment="accented" onClick={run} disabled={busy}>Optimise</Button>
-      </FlexLayout>
+      <PageHeader title="Optimiser">Suggests how much of each share to hold, using a larger modelling library than Portfolio lab. A historical result is not advice.</PageHeader>
+      {!serviceOn && (
+        <Empty title="This page is switched off for now">
+          <p>It needs a separate calculation service, which has not been started. Nothing is wrong with your keys.</p>
+          <p>Portfolio lab already works out the best return for the risk, the calmest mix and equal risk weights in your browser.</p>
+          <p><Link className="button-link" href="/portfolio">Open Portfolio lab</Link></p>
+        </Empty>
+      )}
+      {serviceOn && <div className="form-row">
+        <FormField className="wide"><FormFieldLabel>Symbols (2 to 10)</FormFieldLabel><Input inputProps={onEnter(run, !busy)} value={symbols} onChange={(e) => setSymbols((e.target as HTMLInputElement).value)} /></FormField>
+        {model === "Classic" && <FormField><FormFieldLabel>Largest weight allowed %</FormFieldLabel><Input inputProps={onEnter(run, !busy)} value={maxW} onChange={(e) => setMaxW((e.target as HTMLInputElement).value)} /></FormField>}
+        <Switch label="Aim for" options={[["Classic", "Best return for the risk"], ["HRP", "Risk spread evenly by group"]] as const} value={model} onPick={setModel} />
+        <Button sentiment="accented" onClick={run} disabled={busy}>{busy ? "Working" : "Suggest weights"}</Button>
+      </div>}
       <ErrorBanner message={err} />
       {res && option && (
         <Section title={`${res.model} weights (${res.observations} daily observations)`}>

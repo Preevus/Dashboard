@@ -7,7 +7,10 @@ export function cov(a: number[], b: number[]): number {
   return a.reduce((s, v, i) => s + (v - ma) * (b[i] - mb), 0) / (a.length - 1);
 }
 export const std = (x: number[]) => Math.sqrt(cov(x, x));
-export const corr = (a: number[], b: number[]) => cov(a, b) / (std(a) * std(b));
+/** False for a flat series. Averaging leaves rounding noise near 1e-16, which would otherwise count as movement. */
+export const varies = (x: number[]) => std(x) > 1e-9 * Math.max(1, Math.abs(mean(x)));
+/** NaN when either side is flat, because no link can be measured. */
+export const corr = (a: number[], b: number[]) => (varies(a) && varies(b) ? cov(a, b) / (std(a) * std(b)) : NaN);
 
 export const columns = (rows: number[][]): number[][] => rows[0].map((_, j) => rows.map((r) => r[j]));
 export function covMatrix(rows: number[][]): number[][] {

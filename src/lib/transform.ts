@@ -144,7 +144,7 @@ export function applyMeasure(points: { date: string; value: number }[], measure:
   };
   return points.flatMap((p, i) => {
     const prev = earlier(p.date, i);
-    if (prev === undefined || (measure !== "change" && prev === 0)) return [];
+    if (prev === undefined || (measure !== "change" && prev <= 0)) return [];
     return [{ date: p.date, value: measure === "change" ? p.value - prev : (p.value / prev - 1) * 100 }];
   });
 }

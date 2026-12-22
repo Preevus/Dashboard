@@ -1,6 +1,6 @@
 import { nowAEST } from "./freshness";
 import { record, type AuditEntry } from "./audit";
-import { ProxyError, proxyFetch, serviceFetch } from "./client-fetch";
+import { ProxyError, proxyFetch, serviceFetch, shareClass } from "./client-fetch";
 import { alphaVantageBars, alphaVantageQuote, eodhdBars, finimpulseBars, finimpulseQuote, finnhubQuote, massiveBars, type Bar } from "./transform";
 import { guarded, QuotaError } from "./quota";
 import { proxyPost } from "./client-fetch";
@@ -61,7 +61,7 @@ export function barsChain(symbol: string, keys: Keys, serviceOn: boolean, opts: 
     });
   }
   if (keys.eodhd) {
-    const code = sym.includes(".") ? sym : `${sym}.US`;
+    const known = shareClass(sym), code = known.includes(".") ? known : `${known}.US`;
     const path = `/eod/${encodeURIComponent(code)}`;
     chain.push({ source: "EODHD", path, run: () => guarded("eodhd", async () => eodhdBars(await proxyFetch("eodhd", { path, fmt: "json", from, to }, keys.eodhd), opts.adjusted)) });
   }

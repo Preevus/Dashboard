@@ -1,12 +1,17 @@
 "use client";
 import { useMemo, useState } from "react";
-import { Button, FlexLayout, FormField, FormFieldLabel, Input, StackLayout, Text } from "@salt-ds/core";
+import { Button, FormField, FormFieldLabel, Input, Text } from "@salt-ds/core";
 import type { EChartsOption } from "echarts";
 import { EChart } from "@/components/EChart";
 import { fmtDate } from "@/lib/format";
 import { useVault } from "@/components/Providers";
 import { onEnter, ErrorBanner, ProvenancePill, Section, PageHeader } from "@/components/ui";
 import { backtest, columns, corr, equity, frontier, portfolioReturns, projectCapped, riskParity, stats } from "@/lib/analytics";
+import { TakeawayGrid } from "@/components/report";
+import { Empty, NeedsKey, Verdict } from "@/components/summary";
+import { num } from "@/lib/catalog";
+import type { Takeaway } from "@/lib/consumer-story";
+import { portfolioStory } from "@/lib/stories";
 import { loadReturns, parseSymbols, type PriceSet } from "@/lib/prices";
 
 const serviceOn = process.env.NEXT_PUBLIC_SERVICE_ENABLED === "1";
@@ -59,21 +64,22 @@ export default function PortfolioLab() {
     const benchRow = bi >= 0 ? p.matrix.data.map((r) => r[bi]) : null;
     const cols = columns(rows);
     const heat = cols.flatMap((a, i) => cols.map((b, j) => [i, j, Number.isFinite(corr(a, b)) ? Number(corr(a, b).toFixed(2)) : "-"]));
-    return { books, f, heat, benchRow, syms, dates: [p.matrix.dates[0], ...p.matrix.dates] };
+    const benchStats = benchRow ? stats(benchRow) : null;
+    return { books, f, heat, benchRow, benchStats, story: portfolioStory(syms, rows, mine, benchRow), syms, dates: [p.matrix.dates[0], ...p.matrix.dates] };
   }, [set]);
 
   const charts = useMemo(() => model && ({
     frontier: {
-      tooltip: { trigger: "item" }, legend: { top: 0 }, grid: { left: 56, right: 24, top: 64, bottom: 48 },
-      xAxis: { type: "value", name: "Volatility %", nameLocation: "middle", nameGap: 28, scale: true }, yAxis: { type: "value", name: "Return %", scale: true },
+      tooltip: { trigger: "item", formatter: (p: unknown) => { const { seriesName, data } = p as { seriesName: string; data: number[] }; return `${seriesName}<br>Swing ${data[0].toFixed(1)}%, return ${data[1].toFixed(1)}%`; } }, legend: { top: 0 }, grid: { left: 56, right: 24, top: 64, bottom: 48 },
+      xAxis: { type: "value", name: "Yearly swing (volatility) %", nameLocation: "middle", nameGap: 28, scale: true }, yAxis: { type: "value", name: "Yearly return %", scale: true },
       series: [
         { name: "Efficient frontier", type: "line", showSymbol: false, data: model.f.points.map((x) => [+(x.vol * 100).toFixed(2), +(x.ret * 100).toFixed(2)]) },
         ...model.books.map((b) => ({ name: b.name, type: "scatter" as const, symbolSize: 14, data: [[+(b.s.annualVol * 100).toFixed(2), +(b.s.annualReturn * 100).toFixed(2)]] })),
       ],
     } as EChartsOption,
     growth: {
-      tooltip: { trigger: "axis", valueFormatter: (v) => Number(v).toFixed(3) }, legend: { top: 0 }, grid: { left: 48, right: 16, top: 40, bottom: 32 },
-      xAxis: { type: "category", data: model.dates }, yAxis: { type: "value", scale: true },
+      tooltip: { trigger: "axis", valueFormatter: (v) => `$${(Number(v) * 100).toFixed(2)}` }, legend: { top: 0 }, grid: { left: 48, right: 16, top: 40, bottom: 32 },
+      xAxis: { type: "category", data: model.dates.map(fmtDate) }, yAxis: { type: "value", scale: true, axisLabel: { formatter: (v: number) => `$${(v * 100).toFixed(0)}` } },
       series: [
         ...model.books.map((b) => ({ name: b.name, type: "line" as const, showSymbol: false, data: b.path })),
         ...(model.benchRow ? [{ name: set!.bench!, type: "line" as const, showSymbol: false, lineStyle: { type: "dashed" as const }, data: equity(model.benchRow) }] : []),
@@ -87,23 +93,45 @@ export default function PortfolioLab() {
     } as EChartsOption,
   }), [model, set]);
 
+  const me = model?.books[0].s, bs = model?.benchStats, st = model?.story, best = model?.books.find((b) => b.name === "Best Sharpe"), calm = model?.books[1];
+  const cards: Takeaway[] = model && me && st && calm && best ? [
+    { label: "Where your risk comes from", title: `${st.riskiest.symbol} brings ${pct(st.riskiest.share)} of it`, text: `It is ${pct(model.books[0].w[model.syms.indexOf(st.riskiest.symbol)])} of the money. Your largest holding is ${st.biggest.symbol} at ${pct(st.biggest.w)}.`, tone: st.riskiest.share > 0.5 ? "weak" : "info" },
+    ...(st.closest ? [{ label: "Most alike pair", title: `${st.closest.a} and ${st.closest.b}`, text: `Correlation ${num(st.closest.r)}. ${st.closest.r >= 0.7 ? "They mostly rise and fall together, so holding both spreads little risk." : "They still move apart often enough to spread some risk."}`, tone: (st.closest.r >= 0.7 ? "weak" : "good") as Takeaway["tone"] }] : []),
+    { label: "The calmest mix", title: `Swings of ${pct(calm.s.annualVol)} a year against your ${pct(me.annualVol)}`, text: calm.w.map((w, i) => ({ w, s: model.syms[i] })).filter((x) => x.w >= 0.005).sort((a, b) => b.w - a.w).map((x) => `${x.s} ${pct(x.w)}`).join(", "), tone: "info" },
+    { label: "Best return for the risk, looking back", title: `${pct(best.s.annualReturn)} a year with ${pct(best.s.annualVol)} swings`, text: best.w.map((w, i) => ({ w, s: model.syms[i] })).filter((x) => x.w >= 0.005).sort((a, b) => b.w - a.w).map((x) => `${x.s} ${pct(x.w)}`).join(", "), tone: "info" },
+  ] : [];
+  const canLoad = serviceOn || ["massive", "alphavantage", "finimpulse", "eodhd"].some((k) => keys[k]);
+  const even = () => { const n = parseSymbols(symbols, 100).length; if (n) setWeights(Array(n).fill(Number((100 / n).toFixed(2))).join(", ")); };
+
   return (
-    <StackLayout gap={3}>
+    <div className="health">
       <PageHeader title="Portfolio lab">
-        Risk, efficient frontier, risk parity and backtest, calculated in your browser. Long only. Based on past daily prices, so it describes history and is not advice.
+        How a set of shares would have done, how bumpy the ride was, and how other mixes compare. It describes the past and is not advice.
       </PageHeader>
-      <FlexLayout gap={1} align="end" wrap>
+      <div className="form-row">
         <FormField className="wide"><FormFieldLabel>Symbols (2 to 10)</FormFieldLabel><Input inputProps={onEnter(run, !busy)} value={symbols} onChange={(e) => setSymbols(val(e))} /></FormField>
-        <FormField><FormFieldLabel>Your weights %</FormFieldLabel><Input inputProps={onEnter(run, !busy)} value={weights} onChange={(e) => setWeights(val(e))} /></FormField>
+        <FormField className="wide"><FormFieldLabel>Your weights %, in the same order</FormFieldLabel><Input inputProps={onEnter(run, !busy)} value={weights} onChange={(e) => setWeights(val(e))} /></FormField>
         <FormField><FormFieldLabel>Benchmark</FormFieldLabel><Input inputProps={onEnter(run, !busy)} value={benchmark} onChange={(e) => setBenchmark(val(e))} /></FormField>
-        <FormField><FormFieldLabel>Max weight % (optimised)</FormFieldLabel><Input inputProps={onEnter(run, !busy)} value={cap} onChange={(e) => setCap(val(e))} /></FormField>
+        <FormField><FormFieldLabel>Largest weight allowed in suggested mixes %</FormFieldLabel><Input inputProps={onEnter(run, !busy)} value={cap} onChange={(e) => setCap(val(e))} /></FormField>
         <Button sentiment="accented" onClick={run} disabled={busy}>{busy ? "Loading prices" : "Analyse"}</Button>
-      </FlexLayout>
+        <Button onClick={even} disabled={busy}>Split evenly</Button>
+      </div>
       <ErrorBanner message={err} />
       {set?.p.warnings.map((w) => <ErrorBanner key={w} message={w} />)}
-      {model && charts && set && (
+      {!set && !busy && !err && (canLoad ? <Empty title="Enter your shares and press Analyse"><p>You will see yearly return, how much the value swings, the worst fall, which holding brings the most risk, and how three other mixes compare. Prices load one share at a time and are kept for 15 minutes.</p></Empty> : <NeedsKey names="Massive, Alpha Vantage, EODHD or FinImpulse" what="your portfolio" />)}
+      {model && charts && set && me && st && (
         <>
-          <Section title={`Risk and return, ${set.p.matrix.data.length} daily observations from ${fmtDate(set.p.matrix.dates[0])} to ${fmtDate(set.p.matrix.dates.at(-1) ?? "")}`}>
+          <Verdict label="Portfolio summary" title={<>
+            <span>Your mix {me.annualReturn >= 0 ? "returned" : "lost"} <em className={me.annualReturn >= 0 ? "good" : "weak"}>{pct(Math.abs(me.annualReturn))}</em> a year, with a worst fall of <em className="weak">{pct(Math.abs(me.maxDrawdown))}</em>. </span>
+            {bs && st.gap !== null && <span>That is <em className={st.gap >= 0 ? "good" : "weak"}>{num(Math.abs(st.gap * 100), 1)} points a year {st.gap >= 0 ? "ahead of" : "behind"}</em> {set.bench}. </span>}
+          </>} stats={[
+            { label: "Yearly swing (volatility)", value: pct(me.annualVol), note: bs ? `${set.bench} ${pct(bs.annualVol)}` : undefined },
+            { label: "Return for the risk (Sharpe)", value: me.sharpe === null ? "none" : num(me.sharpe), note: bs?.sharpe != null ? `${set.bench} ${num(bs.sharpe)}` : undefined },
+            { label: "A bad day (1 in 20)", value: `${pct(me.var95)} loss`, note: `averages ${pct(me.cvar95)} on those days` },
+            ...(st.beta !== null ? [{ label: `Move for each 1% in ${set.bench}`, value: `${num(st.beta)}%`, note: "beta" }] : []),
+          ]}><p className="verdict-text">From {set.p.matrix.data.length} trading days, {fmtDate(set.p.matrix.dates[0])} to {fmtDate(set.p.matrix.dates.at(-1) ?? "")}.</p></Verdict>
+          <Section title="What to take from this"><TakeawayGrid points={cards} /></Section>
+          <Section title="Your mix against three others">
             <div className="table-wrap" tabIndex={0}><table className="data-table stack">
               <thead><tr><th>Portfolio</th>{model.syms.map((s) => <th key={s} className="num">{s}</th>)}<th className="num">Return</th><th className="num">Volatility</th><th className="num">Sharpe</th><th className="num">Max drawdown</th><th className="num">1 day VaR 95</th><th className="num">1 day CVaR 95</th></tr></thead>
               <tbody>{model.books.map((b) => (
@@ -114,11 +142,11 @@ export default function PortfolioLab() {
             </table></div>
             <Text color="secondary">Return and volatility are annualised. Sharpe uses a zero risk free rate. Risk parity ignores the max weight{model.books.some((b) => b.name === "Risk parity") ? "." : ", and is left out here because one price never moves."}</Text>
           </Section>
-          <Section title="Efficient frontier"><EChart option={charts.frontier} /></Section>
-          <Section title="Backtest, growth of 1, rebalanced every 21 trading days"><EChart option={charts.growth} /><Text color="secondary">Optimised weights are fitted on the same period they are tested on, so they look better here than they would going forward.</Text></Section>
-          <Section title="Correlation"><EChart option={charts.heat} /><div className="pills">{set.p.provenance.map((p, i) => <ProvenancePill key={i} p={p} name={set.p.names[i]} />)}</div></Section>
+          <Section title="Return against risk"><EChart option={charts.frontier} /><Text color="secondary">Higher is more return and further left is a smoother ride. The line shows the best return these shares gave at each level of risk.</Text></Section>
+          <Section title="What $100 would have become"><EChart option={charts.growth} /><Text color="secondary">Weights are reset every 21 trading days. The suggested mixes are fitted on the same period they are tested on, so they look better here than they would going forward.</Text></Section>
+          <Section title="Which shares move together"><Text color="secondary">1 means in step, 0 means no link, and below 0 means they move apart.</Text><EChart option={charts.heat} /><div className="pills">{set.p.provenance.map((p, i) => <ProvenancePill key={i} p={p} name={set.p.names[i]} />)}</div></Section>
         </>
       )}
-    </StackLayout>
+    </div>
   );
 }

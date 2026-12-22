@@ -10,7 +10,9 @@ export async function testProvider(id: string, key?: string): Promise<Health> {
   if (!p?.enabled) return { id, label: p?.label ?? id, ok: false, ms: 0, detail: p?.note ?? "disabled" };
   try {
     if (key) spend(id);
-    const body = await proxyFetch<Record<string, unknown> | null>(id, { path: p.healthPath }, key);
+    // The marker makes each address new, so a stored copy cannot answer for the source. FINRA's own sign in is the only thing that proves its key.
+    const ask: Record<string, string> = id === "finra" ? { series: "finra:otcMarket/regShoDaily/short_ratio?symbol=AAPL" } : { path: p.healthPath, healthcheck: String(Date.now()) };
+    const body = await proxyFetch<Record<string, unknown> | null>(id, ask, key);
     // Alpha Vantage reports a bad key or a used up limit inside a successful reply.
     if (id === "alphavantage" && !(body && typeof body === "object" && "Global Quote" in body)) throw new Error(key ? "Key refused, or today's free limit is used up." : "Needs your key in the Vault.");
     return { id, label: p.label, ok: true, ms: Math.round(performance.now() - t0), detail: "reachable" };

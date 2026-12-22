@@ -77,7 +77,10 @@ export async function upstream(url: string, init: RequestInit = {}, timeoutMs = 
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), timeoutMs);
   try {
-    return await fetch(url, { ...init, signal: ctl.signal, cache: "no-store", headers: { "User-Agent": "finresearch-dashboard", ...(init.headers ?? {}) } });
+    const r = await fetch(url, { ...init, signal: ctl.signal, cache: "no-store", headers: { "User-Agent": "finresearch-dashboard", ...(init.headers ?? {}) } });
+    // Read here, inside the time limit, because a source can stall after its headers.
+    const body = await r.arrayBuffer();
+    return new Response(body.byteLength ? body : null, { status: r.status, headers: r.headers });
   } catch (e) {
     const cause = (e as { cause?: { code?: string; message?: string } }).cause;
     const why = cause?.code ?? cause?.message;

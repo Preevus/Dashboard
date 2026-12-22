@@ -26,7 +26,7 @@ const cap = (t: string) => t.replace(/^./, (c) => c.toUpperCase());
 const line = (points: Obs[], name: string, digits: number): EChartsOption => ({
   tooltip: { trigger: "axis", valueFormatter: (v) => Number(v).toFixed(digits) }, grid: { left: 48, right: 24, top: 32, bottom: 32 },
   xAxis: { type: "time" }, yAxis: { type: "value", scale: true, name, nameTextStyle: { align: "left" } },
-  series: [{ type: "line", showSymbol: false, data: points.map((p) => [p.date, p.value]) }],
+  series: [{ name, type: "line", showSymbol: false, data: points.map((p) => [p.date, p.value]) }],
 });
 
 const waiting = (label: string, err: string | null): Takeaway => ({ label, title: err ? "Did not load" : "Loading", text: err ?? undefined, tone: "info" });

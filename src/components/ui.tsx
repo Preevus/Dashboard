@@ -1,6 +1,7 @@
 "use client";
 import { useState, type ReactNode } from "react";
 import { Banner, BannerContent, Button, Card, StackLayout, Text } from "@salt-ds/core";
+import { nameFor } from "@/lib/catalog";
 import { fmtDate } from "@/lib/format";
 import type { Provenance } from "@/lib/router";
 import type { Series } from "@/lib/series";
@@ -31,19 +32,19 @@ export function PageHeader({ title, children }: { title: string; children?: Reac
 
 export function ErrorBanner({ message }: { message: string | null }) {
   if (!message) return null;
-  return <Banner status="error"><BannerContent>{message}</BannerContent></Banner>;
+  return <div role="alert"><Banner status="error"><BannerContent>{message}</BannerContent></Banner></div>;
 }
 
-export function SeriesMeta({ s }: { s: Series }) {
+export function SeriesMeta({ s, name, show }: { s: Series; name?: string; show?: (v: number) => string }) {
   const last = s.points.at(-1)?.value;
   return (
     <div>
       <Text>
-        <strong>{s.title}</strong>{s.units ? `, ${s.units}` : ""}. Latest {last ?? "no value"} on {fmtDate(s.latest ?? "")} ({(s.freshness.ageDays ?? 0) < 0 ? "current period" : `${s.freshness.ageDays} ${s.freshness.ageDays === 1 ? "day" : "days"} old`}).
+        <strong>{name ?? nameFor(s.ref, s.title)}</strong>{s.units && !show ? `, ${s.units}` : ""}. Latest {last === undefined ? "no value" : show ? show(last) : Number(last.toFixed(4)).toLocaleString("en-AU", { maximumFractionDigits: 4 })} on {fmtDate(s.latest ?? "")} ({(s.freshness.ageDays ?? 0) < 0 ? "current period" : `${s.freshness.ageDays} ${s.freshness.ageDays === 1 ? "day" : "days"} old`}).
       </Text>
       <details className="source">
         <summary>Source details</summary>
-        <p>{s.frequency ? `Frequency ${s.frequency}. ` : ""}Retrieved {s.retrieved}. {s.citation}</p>
+        <p>Reference {s.ref}. {s.frequency ? `Frequency ${s.frequency}. ` : ""}Retrieved {s.retrieved}. {s.citation}</p>
       </details>
     </div>
   );
@@ -93,7 +94,7 @@ export function VerifyPill({ c }: { c: Check | null }) {
           {c.note && <Text color="secondary">{c.note}</Text>}
           {c.overlap > 0 && (
             <Text color="secondary">
-              {c.overlap} shared dates, {c.breaches} outside tolerance. Largest gap {c.maxAbsDiff?.toPrecision(4)} ({((c.maxRelDiff ?? 0) * 100).toFixed(3)}%){c.worstAt ? `, on ${c.worstAt}` : ""}.
+              {c.overlap} shared dates, {c.breaches} outside tolerance. Largest gap {c.maxAbsDiff?.toPrecision(4)} ({((c.maxRelDiff ?? 0) * 100).toFixed(3)}%){c.worstAt ? `, on ${fmtDate(c.worstAt)}` : ""}.
             </Text>
           )}
           {c.rows.length > 1 && (
@@ -101,7 +102,7 @@ export function VerifyPill({ c }: { c: Check | null }) {
               <thead><tr><th>Date</th><th className="num">{c.primary}</th><th className="num">{c.secondary}</th><th className="num">Gap</th><th>Within tolerance</th></tr></thead>
               <tbody>
                 {c.rows.slice(-12).reverse().map((r) => (
-                  <tr key={r.t}><td>{r.t}</td><td className="num">{r.a.toPrecision(6)}</td><td className="num">{r.b.toPrecision(6)}</td><td className="num">{r.absDiff.toPrecision(3)}</td><td>{r.ok ? "yes" : "no"}</td></tr>
+                  <tr key={r.t}><td>{fmtDate(r.t)}</td><td className="num">{r.a.toPrecision(6)}</td><td className="num">{r.b.toPrecision(6)}</td><td className="num">{r.absDiff.toPrecision(3)}</td><td>{r.ok ? "yes" : "no"}</td></tr>
                 ))}
               </tbody>
             </table></div>

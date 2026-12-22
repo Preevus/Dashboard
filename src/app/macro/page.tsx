@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, FlexLayout, FormField, FormFieldLabel, Input, StackLayout, Text } from "@salt-ds/core";
 import type { EChartsOption } from "echarts";
 import { EChart } from "@/components/EChart";
@@ -8,47 +8,20 @@ import { onEnter, ErrorBanner, Section, SeriesMeta, VerifyPill, PageHeader } fro
 import { ProxyError, proxyFetch, tracked } from "@/lib/client-fetch";
 import { checkFresh } from "@/lib/freshness";
 import { fmtDate } from "@/lib/format";
+import { arrowOf, Switch, Verdict } from "@/components/summary";
+import { CATALOG, findItem, monthsAgo, nameFor, num, readChange, startMeasure, upDown, withUnit } from "@/lib/catalog";
 import type { Series } from "@/lib/series";
 import { applyMeasure, type Measure } from "@/lib/transform";
 import type { Check } from "@/lib/verify";
 
-const GROUPS: { title: string; colour: string; items: { label: string; ref: string }[] }[] = [
-  { title: "Inflation", colour: "#b83c08", items: [
-    { label: "CPI (all items)", ref: "fred:CPIAUCSL" },
-    { label: "PCE price index", ref: "fred:PCEPI" },
-    { label: "Core PCE price index", ref: "fred:PCEPILFE" },
-    { label: "Euro area HICP (ECB)", ref: "ecb:HICP/M.U2.N.000000.4D0.INX" },
-    { label: "AU CPI (ABS)", ref: "abs:CPI/1.10001.10.50.Q" },
-  ] },
-  { title: "Growth and jobs", colour: "#04703f", items: [
-    { label: "Real GDP", ref: "fred:GDPC1" },
-    { label: "PCE (level)", ref: "fred:PCE" },
-    { label: "Real PCE", ref: "fred:PCEC96" },
-    { label: "Unemployment rate", ref: "fred:UNRATE" },
-  ] },
-  { title: "Rates", colour: "#0050c8", items: [
-    { label: "RBA cash rate (F1)", ref: "rba:F1/FIRMMCRTD" },
-    { label: "US fed funds (DFF)", ref: "fred:DFF" },
-    { label: "BoE Bank Rate", ref: "boe:IUDBEDR" },
-    { label: "US 10y yield (DGS10)", ref: "fred:DGS10" },
-    { label: "US 2y yield (DGS2)", ref: "fred:DGS2" },
-    { label: "Treasury 10y (home.treasury.gov)", ref: "ust:nominal/10_yr" },
-    { label: "Treasury 2y (home.treasury.gov)", ref: "ust:nominal/2_yr" },
-    { label: "Treasury 10y real", ref: "ust:real/10_yr" },
-  ] },
-  { title: "Currencies", colour: "#7b2cbf", items: [
-    { label: "AUD/USD (RBA F11.1)", ref: "rba:F11.1/FXRUSD" },
-    { label: "GBP/USD (BoE)", ref: "boe:XUDLUSS" },
-    { label: "EUR/USD (ECB)", ref: "ecb:EXR/D.USD.EUR.SP00.A" },
-  ] },
-];
-
 const MEASURES: { id: Measure; label: string }[] = [
-  { id: "level", label: "Level" },
-  { id: "yoy", label: "Year on year %" },
-  { id: "pct", label: "Period % change" },
-  { id: "change", label: "Period change" },
+  { id: "level", label: "Actual value" },
+  { id: "yoy", label: "Change over a year, %" },
+  { id: "pct", label: "Change since last figure, %" },
+  { id: "change", label: "Change since last figure" },
 ];
+const SPANS = [[12, "1 year"], [60, "5 years"], [120, "10 years"], [0, "All"]] as const;
+const FIRST = "rba:F1/FIRMMCRTD";
 
 interface Hit { id: string; title: string; end: string; freq: string; units: string; sa: string; fresh: boolean }
 
@@ -64,14 +37,26 @@ export default function Macro() {
   const [id, setId] = useState("");
   const [hits, setHits] = useState<Hit[] | null>(null);
   const [pickerOpen, setPickerOpen] = useState(true);
+  const [span, setSpan] = useState<number>(60);
+  const started = useRef(false), jump = useRef(false), result = useRef<HTMLDivElement>(null);
+  // The pressed button is hidden with the list, so keyboard focus moves to the answer.
+  useEffect(() => { if (s && jump.current) { jump.current = false; result.current?.focus(); } }, [s]);
 
-  async function load(ref: string) {
+  // Open on a series, the one in the link if there is one, so the page is never blank.
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    const asked = new URLSearchParams(window.location.search).get("ref");
+    void load(asked ?? FIRST, !asked, false);
+  });
+
+  async function load(ref: string, keepOpen = false, focus = true) {
     setBusy(true); setErr(null);
     try {
       const r = await tracked("two source check", ref, "/api/verify", `/api/verify?${new URLSearchParams({ ref })}`, { headers: keys.fred ? { "x-provider-key": keys.fred } : {} });
       const body = (await r.json().catch(() => ({}))) as { series?: Series; secondary?: Series | null; check?: Check; message?: string };
       if (!r.ok || !body.series || !body.check) throw new ProxyError(body.message ?? `HTTP ${r.status}`, r.status, body);
-      setS(body.series); setB(body.secondary ?? null); setCheck(body.check); setPickerOpen(false);
+      setS(body.series); setB(body.secondary ?? null); setCheck(body.check); setMeasure(startMeasure(body.series.ref)); setPickerOpen(keepOpen); jump.current = focus;
     } catch (e) { setS(null); setB(null); setCheck(null); setPickerOpen(true); setErr((e as Error).message); }
     setBusy(false);
   }
@@ -91,19 +76,40 @@ export default function Macro() {
   const idReady = !busy && /^[A-Za-z0-9_.-]{1,40}$/.test(id.trim());
   const shown = useMemo(() => s && applyMeasure(s.points, measure, s.frequency), [s, measure]);
   const shownB = useMemo(() => b && applyMeasure(b.points, measure, b.frequency), [b, measure]);
-  const option = useMemo<EChartsOption | null>(() => s && shown && ({
-    tooltip: { trigger: "axis" }, grid: { left: 48, right: 16, top: b ? 32 : 16, bottom: 32 },
-    xAxis: { type: "time" }, yAxis: { type: "value", scale: true },
-    legend: b ? { top: 0 } : undefined,
-    series: [
-      { name: s.ref, type: "line", showSymbol: false, data: shown.map((p) => [p.date, p.value]) },
-      ...(b && shownB ? [{ name: b.ref, type: "line" as const, showSymbol: false, lineStyle: { type: "dashed" as const }, data: shownB.map((p) => [p.date, p.value]) }] : []),
-    ],
-  }), [s, b, shown, shownB]);
+  const item = s ? findItem(s.ref) : undefined, name = s ? nameFor(s.ref, s.title) : "", digits = item?.digits ?? 2, unit = item?.unit ?? s?.units ?? "";
+  const percent = measure === "yoy" || measure === "pct" || unit === "%";
+  const option = useMemo<EChartsOption | null>(() => {
+    if (!s || !shown) return null;
+    const from = (span && monthsAgo(s.points, span)?.date) || "", cut = (pts: { date: string; value: number }[]) => pts.filter((p) => p.date >= from).map((p) => [p.date, p.value]);
+    return {
+      tooltip: { trigger: "axis", valueFormatter: (v) => `${num(Number(v), percent ? 2 : digits)}${percent ? "%" : ""}` }, grid: { left: 64, right: 16, top: b ? 40 : 16, bottom: 32 },
+      xAxis: { type: "time" }, yAxis: { type: "value", scale: true, axisLabel: { formatter: (v: number) => `${v.toLocaleString("en-AU")}${percent ? "%" : ""}` } },
+      legend: b ? { top: 0 } : undefined,
+      series: [
+        { name: b ? `${name}, ${s.ref.split(":")[0].toUpperCase()}` : name, type: "line", showSymbol: false, data: cut(shown) },
+        ...(b && shownB ? [{ name: `Second source, ${b.ref.split(":")[0].toUpperCase()}`, type: "line" as const, showSymbol: false, lineStyle: { type: "dashed" as const }, data: cut(shownB) }] : []),
+      ],
+    };
+  }, [s, b, shown, shownB, span, name, digits, percent]);
+
+  // The headline reads prices and output through their yearly change, and everything else as published.
+  const story = useMemo(() => {
+    if (!s) return null;
+    const yearly = startMeasure(s.ref) === "yoy", pts = yearly ? applyMeasure(s.points, "yoy", s.frequency) : s.points, last = pts.at(-1);
+    if (!last) return null;
+    const d = yearly ? 1 : digits, u = yearly ? "%" : unit, fmt = (v: number) => withUnit(v, u, d);
+    const at = [["3 months ago", monthsAgo(pts, 3)], ["A year ago", monthsAgo(pts, 12)]] as const, ten = pts.filter((p) => p.date >= (monthsAgo(pts, 120)?.date ?? ""));
+    const gap = (v: number) => last.value - v, size = (v: number) => (u === "%" ? `${num(Math.abs(v), d)} points` : num(Math.abs(v), d));
+    const hi = ten.reduce((a, p) => (p.value > a.value ? p : a)), lo = ten.reduce((a, p) => (p.value < a.value ? p : a));
+    return { yearly, last, fmt, year: at[1][1], gap, size, d, stats: [
+      ...at.flatMap(([label, p]) => (p ? [{ label, value: fmt(p.value), note: `${upDown(gap(p.value), size(gap(p.value)), d)} since`, move: readChange(item?.kind, gap(p.value), d), arrow: arrowOf(Number(gap(p.value).toFixed(d))) }] : [])),
+      { label: ten.length < pts.length ? "10 year high" : "High on record here", value: fmt(hi.value), note: fmtDate(hi.date) }, { label: ten.length < pts.length ? "10 year low" : "Low on record here", value: fmt(lo.value), note: fmtDate(lo.date) },
+    ] };
+  }, [s, digits, unit, item]);
 
   return (
     <StackLayout gap={3}>
-      <PageHeader title="Macro" />
+      <PageHeader title="Macro">Chart one figure from its official source, see which way it is heading, and check it against a second source.</PageHeader>
       <Section title="Choose a series">
         {s && (
           <div>
@@ -112,7 +118,7 @@ export default function Macro() {
         )}
         <div id="series-picker" hidden={!!s && !pickerOpen}>
           <div className="picker">
-            {GROUPS.map((g) => (
+            {CATALOG.map((g) => (
               <div className="picker-group" key={g.title} style={{ "--group": g.colour } as React.CSSProperties}>
                 <h3>{g.title}</h3>
                 {g.items.map((p) => <Button key={p.ref} appearance="bordered" aria-pressed={s?.ref === p.ref} disabled={busy} onClick={() => load(p.ref)}>{p.label}</Button>)}
@@ -122,16 +128,24 @@ export default function Macro() {
         </div>
       </Section>
       <ErrorBanner message={err} />
+      {busy && !s && <Text role="status">Loading</Text>}
+      <div ref={result} tabIndex={-1} className="result" hidden={!s || !story}>{s && story && (
+        <Verdict label={`${name} summary`} stats={story.stats} title={<>
+          <span>{name} {story.yearly ? `${story.last.value < 0 ? "fell" : "rose"} ` : "is "}<em>{story.fmt(story.yearly ? Math.abs(story.last.value) : story.last.value)}</em>{story.yearly ? " over the year" : ""}. </span>
+          {story.year && <span>{(() => { const g = story.gap(story.year.value), way = arrowOf(Number(g.toFixed(story.d))); return way === "flat" ? "That is the same as a year ago." : <>That is <em className={readChange(item?.kind, g, story.d)}>{story.size(g)} {way === "up" ? "higher" : "lower"}</em> than a year ago.</>; })()}</span>}
+        </>}><p className="verdict-text">Latest figure is for {fmtDate(story.last.date)}.</p></Verdict>
+      )}</div>
       {s && option && (
-        <Section title={GROUPS.flatMap((g) => g.items).find((p) => p.ref === s.ref)?.label ?? s.title}>
-          <FlexLayout gap={1} wrap>
-            {MEASURES.map((m) => <Button key={m.id} appearance="bordered" aria-pressed={measure === m.id} onClick={() => setMeasure(m.id)}>{m.label}</Button>)}
-          </FlexLayout>
+        <Section title={name}>
+          <div className="controls">
+            <Switch label="Show" options={MEASURES.map((m) => [m.id, m.label] as const)} value={measure} onPick={setMeasure} />
+            <Switch label="Period" options={SPANS} value={span} onPick={setSpan} />
+          </div>
           {measure === "yoy" && shown && !shown.length && <Text color="secondary">No year on year values. The series has no clear frequency, or no values a year apart.</Text>}
           <EChart option={option} />
           <SeriesMeta s={s} />
           <VerifyPill c={check} />
-          {b?.latest && s.latest && b.latest < s.latest && <Text color="secondary">The second source runs to {b.latest}, so the {s.latest} value is not cross-checked yet.</Text>}
+          {b?.latest && s.latest && b.latest < s.latest && <Text color="secondary">The second source runs to {fmtDate(b.latest)}, so the {fmtDate(s.latest)} value is not cross-checked yet.</Text>}
           {b && <SeriesMeta s={b} />}
         </Section>
       )}
@@ -144,7 +158,7 @@ export default function Macro() {
         </FlexLayout>
         {hits && (
           <div className="table-wrap" tabIndex={0}><table className="data-table">
-            <thead><tr><th>ID</th><th>Title</th><th>Freq</th><th>Units</th><th>Last</th><th></th></tr></thead>
+            <thead><tr><th>ID</th><th>Title</th><th>How often</th><th>Units</th><th>Latest</th><th>Chart</th></tr></thead>
             <tbody>
               {hits.map((h) => (
                 <tr key={h.id}>

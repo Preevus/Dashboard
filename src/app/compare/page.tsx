@@ -1,6 +1,6 @@
 "use client";
-import { useMemo, useState } from "react";
-import { Button, FlexLayout, FormField, FormFieldLabel, Input, StackLayout, Text } from "@salt-ds/core";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Button, FormField, FormFieldLabel, Input, Text } from "@salt-ds/core";
 import type { EChartsOption } from "echarts";
 import { EChart } from "@/components/EChart";
 import { useVault } from "@/components/Providers";
@@ -8,10 +8,32 @@ import { onEnter, ErrorBanner, Section, SeriesMeta, PageHeader } from "@/compone
 import { corr, regression, rollingCorr } from "@/lib/analytics";
 import { proxyFetch } from "@/lib/client-fetch";
 import { parseRef } from "@/lib/refs-client";
+import { Switch, Verdict } from "@/components/summary";
+import { CATALOG, findItem, nameFor, num } from "@/lib/catalog";
+import { linkWords } from "@/lib/stories";
 import type { Series } from "@/lib/series";
-import { toMonthly } from "@/lib/verify";
+import { pair, stepAdjective, stepWord } from "@/lib/pairs";
 
 const val = (e: unknown) => (e as { target: HTMLInputElement }).target.value;
+
+const OTHER = "other";
+const PAIRS: [string, string, string][] = [["US 10 year yield and RBA cash rate", "ust:nominal/10_yr", "rba:F1/FIRMMCRTD"], ["US 2 year yield and Australian dollar", "ust:nominal/2_yr", "rba:F11.1/FXRUSD"], ["Australian dollar and British pound", "rba:F11.1/FXRUSD", "boe:XUDLUSS"]];
+
+/** A list of named series, with room to type any other reference. */
+function Pick({ label, value, onChange, onEnterKey }: { label: string; value: string; onChange: (v: string) => void; onEnterKey: () => void }) {
+  const known = !!findItem(value);
+  return (
+    <div className="pick">
+      <FormField className="wide"><FormFieldLabel>{label}</FormFieldLabel>
+        <select className="select" aria-label={label} value={known ? value : OTHER} onChange={(e) => onChange(e.target.value === OTHER ? "" : e.target.value)}>
+          {CATALOG.map((g) => <optgroup key={g.title} label={g.title}>{g.items.map((i) => <option key={i.ref} value={i.ref}>{i.label}{i.source === "FRED" ? " (needs your FRED key)" : ""}</option>)}</optgroup>)}
+          <option value={OTHER}>Another series, by reference</option>
+        </select>
+      </FormField>
+      {!known && <FormField className="wide"><FormFieldLabel>{label} reference, for example fred:UNRATE</FormFieldLabel><Input inputProps={onEnter(onEnterKey)} value={value} onChange={(e) => onChange(val(e))} /></FormField>}
+    </div>
+  );
+}
 
 export default function Compare() {
   const { keys } = useVault();
@@ -22,11 +44,14 @@ export default function Compare() {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function run() {
+  const started = useRef(false);
+  useEffect(() => { if (!started.current) { started.current = true; void run(); } });
+
+  async function run(x0 = a, y0 = b) {
     setBusy(true); setErr(null); setOut(null);
     try {
       const get = async (ref: string) => { const p = parseRef(ref.trim()); return proxyFetch<Series>(p, { series: ref.trim() }, keys[p]); };
-      const [x, y] = await Promise.all([get(a), get(b)]);
+      const [x, y] = await Promise.all([get(x0), get(y0)]);
       setOut({ a: x, b: y });
     } catch (e) { setErr((e as Error).message); }
     setBusy(false);
@@ -34,59 +59,57 @@ export default function Compare() {
 
   const m = useMemo(() => {
     if (!out) return null;
-    const monthly = (pts: Series["points"]) => toMonthly(pts.map((p) => ({ t: p.date, v: p.value })));
-    const bm = new Map(monthly(out.b.points).map((p) => [p.t, p.v]));
-    const joined = monthly(out.a.points).flatMap((p) => { const v = bm.get(p.t); return v === undefined ? [] : [{ d: p.t.slice(0, 7), a: p.v, b: v }]; });
-    const x = changes ? joined.slice(1).map((r, i) => r.a - joined[i].a) : joined.map((r) => r.a);
-    const y = changes ? joined.slice(1).map((r, i) => r.b - joined[i].b) : joined.map((r) => r.b);
-    const dates = joined.slice(changes ? 1 : 0).map((r) => r.d);
-    const enough = x.length >= 6 && new Set(x).size > 1 && new Set(y).size > 1;
-    return { joined, x, y, enough, corr: enough ? corr(x, y) : null, reg: enough ? regression(x, y) : null, roll: enough && x.length > 12 ? rollingCorr(x, y, 12) : [], rollDates: dates.slice(11) };
+    const p = pair(out.a.points, out.b.points, changes), { x, y, enough } = p;
+    return { ...p, corr: enough ? corr(x, y) : null, reg: enough ? regression(x, y) : null, roll: enough && x.length > 12 ? rollingCorr(x, y, 12) : [], rollDates: p.dates.slice(11) };
   }, [out, changes]);
 
-  const charts = useMemo(() => m && out && ({
+  const names = out ? { a: nameFor(out.a.ref, out.a.title), b: nameFor(out.b.ref, out.b.title) } : null;
+  const charts = useMemo(() => m && names && ({
+    // Two charts on one time line. A shared chart with two scales can make unrelated series look linked.
     lines: {
-      tooltip: { trigger: "axis" }, legend: { top: 0 }, grid: { left: 48, right: 48, top: 40, bottom: 32 },
-      xAxis: { type: "category", data: m.joined.map((r) => r.d) }, yAxis: [{ type: "value", scale: true }, { type: "value", scale: true, splitLine: { show: false } }],
-      series: [{ name: out.a.ref, type: "line", showSymbol: false, data: m.joined.map((r) => r.a) }, { name: out.b.ref, type: "line", yAxisIndex: 1, showSymbol: false, data: m.joined.map((r) => r.b) }],
+      tooltip: { trigger: "axis", valueFormatter: (v) => num(Number(v), 2) }, axisPointer: { link: [{ xAxisIndex: "all" }] },
+      title: [{ text: names.a, top: 0, left: 0, textStyle: { fontSize: 14 } }, { text: names.b, top: "50%", left: 0, textStyle: { fontSize: 14 } }],
+      grid: [{ left: 56, right: 16, top: 32, height: "34%" }, { left: 56, right: 16, top: "58%", height: "32%" }],
+      xAxis: [0, 1].map((gridIndex) => ({ type: "category" as const, gridIndex, data: m.joined.map((r) => r.d), axisLabel: { show: gridIndex === 1 } })), yAxis: [0, 1].map((gridIndex) => ({ type: "value" as const, scale: true, gridIndex, splitNumber: 3 })),
+      series: [{ name: names.a, type: "line", showSymbol: false, data: m.joined.map((r) => r.a) }, { name: names.b, type: "line", xAxisIndex: 1, yAxisIndex: 1, showSymbol: false, data: m.joined.map((r) => r.b) }],
     } as EChartsOption,
     scatter: {
-      tooltip: {}, grid: { left: 56, right: 16, top: 16, bottom: 48 },
-      xAxis: { type: "value", scale: true, name: out.a.ref, nameLocation: "middle", nameGap: 28 }, yAxis: { type: "value", scale: true, name: out.b.ref },
-      series: [{ type: "scatter", data: m.x.map((v, i) => [v, m.y[i]]) }],
+      tooltip: { formatter: (p: unknown) => { const { data } = p as { data: number[] }; return `${names.a}: ${num(data[0], 3)}<br>${names.b}: ${num(data[1], 3)}`; } }, grid: { left: 64, right: 24, top: 40, bottom: 56 },
+      xAxis: { type: "value", scale: true, name: names.a, nameLocation: "middle", nameGap: 32 }, yAxis: { type: "value", scale: true, name: names.b, nameTextStyle: { align: "left" } },
+      series: [{ type: "scatter", symbolSize: 9, itemStyle: { opacity: 0.7 }, data: m.x.map((v, i) => [v, m.y[i]]) }],
     } as EChartsOption,
     roll: {
-      tooltip: { trigger: "axis" }, grid: { left: 48, right: 16, top: 16, bottom: 32 },
+      tooltip: { trigger: "axis", valueFormatter: (v) => (v == null ? "no change to measure" : num(Number(v))) }, grid: { left: 48, right: 16, top: 16, bottom: 32 },
       xAxis: { type: "category", data: m.rollDates }, yAxis: { type: "value", min: -1, max: 1 },
-      series: [{ type: "line", showSymbol: false, data: m.roll }],
+      series: [{ type: "line", showSymbol: false, data: m.roll.map((v) => (Number.isFinite(v) ? v : null)) }],
     } as EChartsOption,
-  }), [m, out]);
+  }), [m, names?.a, names?.b]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const r = m?.corr ?? null, recent = m?.roll.at(-1), word = stepWord(m?.step ?? 1);
   return (
-    <StackLayout gap={3}>
-      <PageHeader title="Compare two series">
-        Monthly averages on shared months. Refs look like ust:nominal/10_yr, rba:F1/FIRMMCRTD, boe:IUDBEDR, ecb:EXR/D.USD.EUR.SP00.A or fred:UNRATE.
-      </PageHeader>
-      <FlexLayout gap={1} align="end" wrap>
-        <FormField className="wide"><FormFieldLabel>Series A (x)</FormFieldLabel><Input inputProps={onEnter(run, !busy)} value={a} onChange={(e) => setA(val(e))} /></FormField>
-        <FormField className="wide"><FormFieldLabel>Series B (y)</FormFieldLabel><Input inputProps={onEnter(run, !busy)} value={b} onChange={(e) => setB(val(e))} /></FormField>
-        <Button sentiment="accented" onClick={run} disabled={busy}>Compare</Button>
-        <Button appearance="bordered" aria-pressed={changes} onClick={() => setChanges(true)}>Monthly changes</Button>
-        <Button appearance="bordered" aria-pressed={!changes} onClick={() => setChanges(false)}>Levels</Button>
-      </FlexLayout>
+    <div className="health">
+      <PageHeader title="Compare two series">Do two figures move together? Uses monthly averages for the months both have.</PageHeader>
+      <div className="form-row">
+        <Pick label="First series" value={a} onChange={setA} onEnterKey={() => run()} />
+        <Pick label="Second series" value={b} onChange={setB} onEnterKey={() => run()} />
+        <Button sentiment="accented" onClick={() => run()} disabled={busy || !a.trim() || !b.trim()}>{busy ? "Loading" : "Compare"}</Button>
+      </div>
+      <div className="form-row"><span className="muted">Or try</span>{PAIRS.map(([label, x, y]) => <Button key={label} appearance="bordered" disabled={busy} onClick={() => { setA(x); setB(y); void run(x, y); }}>{label}</Button>)}</div>
       <ErrorBanner message={err} />
-      {out && m && charts && (
+      {out && m && charts && names && (
         <>
-          <Section title={`${m.joined.length} shared months`}><EChart option={charts.lines} /><SeriesMeta s={out.a} /><SeriesMeta s={out.b} /></Section>
-          {m.enough && m.reg ? (
-            <Section title={`Correlation ${m.corr!.toFixed(2)}, slope ${m.reg.beta.toFixed(3)}, R squared ${m.reg.r2.toFixed(2)}`}>
-              {!changes && <Text color="secondary">Levels that trend together can show high correlation with no real link. Check monthly changes too.</Text>}
-              <EChart option={charts.scatter} />
-              {m.roll.length > 0 && <><Text>Rolling 12 month correlation</Text><EChart option={charts.roll} /></>}
-            </Section>
-          ) : <Text>Not enough varying data to measure correlation.</Text>}
+          {m.enough && m.reg && r !== null ? (
+            <Verdict label="Comparison summary" side={<Switch label="Measure" options={[["changes", `${stepAdjective(m.step)} changes`], ["levels", "Levels"]] as const} value={changes ? "changes" : "levels"} onPick={(v) => setChanges(v === "changes")} />}
+              title={<span>{names.a} and {names.b} <em className="mid">{linkWords(r)}</em>. </span>}
+              stats={[{ label: "Correlation", value: num(r), note: "1 is in step, 0 is no link, -1 is opposite" }, { label: "Shared movement", value: `${num(m.reg.r2 * 100, 0)}%`, note: "of one moves with the other" }, ...(recent !== undefined && Number.isFinite(recent) ? [{ label: `Past 12 ${word}s`, value: num(recent), note: `correlation, ${linkWords(recent)}` }] : []), { label: `${word.replace(/^./, (c) => c.toUpperCase())}s compared`, value: String(m.x.length) }]}>
+              <p className="verdict-text">{changes ? `For each extra 0.1 that ${names.a} rises in a ${word}, ${names.b} ${m.reg.beta >= 0 ? "rises" : "falls"} by about ${num(Math.abs(m.reg.beta * 0.1), 3)}.` : "Levels that trend together can look linked when they are not. Check the changes too."} Moving together does not show that one causes the other.</p>
+            </Verdict>
+          ) : <Text>These two share too few months, or one of them never changes, so a link cannot be measured.</Text>}
+          <Section title={`Both series over ${m.joined.length} shared ${word}s`}><div className="chart-tall"><EChart option={charts.lines} /></div><SeriesMeta s={out.a} /><SeriesMeta s={out.b} /></Section>
+          {m.enough && <Section title={changes ? `Each dot is one ${word}'s change` : `Each dot is one ${word}`}><EChart option={charts.scatter} label={`Scatter chart of ${names.a} against ${names.b}`} /><Text color="secondary">Dots along a rising line mean the two move together. A round cloud means little link.</Text></Section>}
+          {m.enough && m.roll.length > 0 && <Section title="Has the link changed over time?"><div className="chart-mid"><EChart option={charts.roll} label="Chart of the correlation over time" /></div><Text color="secondary">Correlation over the 12 {word}s to each point. Above zero they moved together, below zero they moved apart.</Text></Section>}
         </>
       )}
-    </StackLayout>
+    </div>
   );
 }

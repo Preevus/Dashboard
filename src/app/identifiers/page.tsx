@@ -1,12 +1,13 @@
 "use client";
 import { useState } from "react";
-import { Button, FlexLayout, FormField, FormFieldLabel, Input, StackLayout, Text } from "@salt-ds/core";
+import { Button, FormField, FormFieldLabel, Input, Text } from "@salt-ds/core";
 import { useVault } from "@/components/Providers";
+import { Empty, Verdict } from "@/components/summary";
 import { onEnter, ErrorBanner, Section, PageHeader } from "@/components/ui";
 import { proxyPost } from "@/lib/client-fetch";
 import { figiRows, type FigiRow } from "@/lib/figi";
 
-const TYPES = ["TICKER", "ID_ISIN", "ID_CUSIP", "ID_SEDOL", "ID_BB_GLOBAL"];
+const TYPES = [["TICKER", "Ticker", "IBM"], ["ID_ISIN", "ISIN, 12 characters", "US4592001014"], ["ID_CUSIP", "CUSIP, 9 characters", "459200101"], ["ID_SEDOL", "SEDOL, 7 characters", "2005973"], ["ID_BB_GLOBAL", "FIGI, 12 characters", "BBG000BLNNH6"]] as const;
 
 export default function Identifiers() {
   const { keys } = useVault();
@@ -30,29 +31,35 @@ export default function Identifiers() {
     setBusy(false);
   }
 
+  const first = rows?.[0], kind = TYPES.find(([id]) => id === idType)!;
   return (
-    <StackLayout gap={3}>
-      <PageHeader title="Identifiers (OpenFIGI)">
-        Map a ticker, ISIN, CUSIP or SEDOL to its FIGI and listing details. Works without a key at a lower rate limit.
-      </PageHeader>
-      <FlexLayout gap={1} wrap align="end">
-        <FormField><FormFieldLabel>ID type</FormFieldLabel>
-          <select className="select" aria-label="ID type" value={idType} onChange={(e) => setIdType(e.target.value)}>{TYPES.map((t) => <option key={t}>{t}</option>)}</select>
+    <div className="health">
+      <PageHeader title="Find a security&apos;s codes">Turn a ticker, ISIN, CUSIP or SEDOL into its name, exchange and FIGI, the free global code for a security. Works without a key.</PageHeader>
+      <div className="form-row">
+        <FormField><FormFieldLabel>What you have</FormFieldLabel>
+          <select className="select" aria-label="What you have" value={idType} onChange={(e) => { const t = TYPES.find(([id]) => id === e.target.value)!; setIdType(t[0]); setValue(t[2]); setRows(null); setNote(null); setErr(null); }}>{TYPES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select>
         </FormField>
-        <FormField><FormFieldLabel>Value</FormFieldLabel><Input inputProps={onEnter(look, !busy && !!value.trim())} value={value} onChange={(e) => setValue((e.target as HTMLInputElement).value)} /></FormField>
-        {idType === "TICKER" && <FormField><FormFieldLabel>Exchange code</FormFieldLabel><Input inputProps={onEnter(look, !busy && !!value.trim())} value={exch} onChange={(e) => setExch((e.target as HTMLInputElement).value)} /></FormField>}
-        <Button sentiment="accented" disabled={busy || !value.trim()} onClick={look}>Look up</Button>
-      </FlexLayout>
+        <FormField><FormFieldLabel>Code</FormFieldLabel><Input inputProps={onEnter(look, !busy && !!value.trim())} value={value} onChange={(e) => setValue((e.target as HTMLInputElement).value)} /></FormField>
+        {idType === "TICKER" && <FormField><FormFieldLabel>Country or exchange, for example US or AU</FormFieldLabel><Input inputProps={onEnter(look, !busy && !!value.trim())} value={exch} onChange={(e) => setExch((e.target as HTMLInputElement).value)} /></FormField>}
+        <Button sentiment="accented" disabled={busy || !value.trim()} onClick={look}>{busy ? "Looking" : "Look up"}</Button>
+      </div>
       <ErrorBanner message={err} />
-      {note && <Text color="secondary">{note}</Text>}
-      {rows && rows.length > 0 && (
-        <Section title="Matches">
-          <div className="table-wrap" tabIndex={0}><table className="data-table">
-            <thead><tr><th>FIGI</th><th>Name</th><th>Ticker</th><th>Exchange</th><th>Type</th><th>Sector</th><th>Composite FIGI</th></tr></thead>
-            <tbody>{rows.map((r) => <tr key={r.figi}><td><code>{r.figi}</code></td><td>{r.name}</td><td>{r.ticker}</td><td>{r.exchCode}</td><td>{r.securityType}</td><td>{r.marketSector}</td><td><code>{r.compositeFIGI}</code></td></tr>)}</tbody>
-          </table></div>
-        </Section>
+      {!rows && !err && !busy && <Empty title="Press Look up to try the example"><p>The box holds IBM&apos;s {kind[1].split(",")[0]}. Replace it with your own.</p></Empty>}
+      {rows && !rows.length && <Empty title="Nothing matched"><p>{note ?? "OpenFIGI knows no security with that code."} Check the code{idType === "TICKER" ? ", and the country or exchange" : ""}.</p></Empty>}
+      {rows && first && (
+        <>
+          <Verdict label="Match" title={<span><em>{first.name}</em>{rows.length > 1 ? ` and ${rows.length - 1} other ${rows.length === 2 ? "listing" : "listings"}` : ""}</span>} stats={[
+            { label: "FIGI", value: first.figi }, { label: "Ticker", value: first.ticker, note: first.exchCode ? `on ${first.exchCode}` : undefined }, { label: "Type", value: first.securityType || "Not given", note: first.marketSector || undefined }, ...(first.compositeFIGI ? [{ label: "Country level FIGI", value: first.compositeFIGI, note: "covers every exchange in the country" }] : []),
+          ]} />
+          {rows.length > 1 && <Section title={`All ${rows.length} matches`}>
+            <div className="table-wrap" tabIndex={0}><table className="data-table stack">
+              <thead><tr><th>Name</th><th>Ticker</th><th>Exchange</th><th>Type</th><th>FIGI</th><th>Country level FIGI</th></tr></thead>
+              <tbody>{rows.map((r) => <tr key={r.figi}><th scope="row">{r.name}</th><td data-label="Ticker">{r.ticker}</td><td data-label="Exchange">{r.exchCode}</td><td data-label="Type">{r.securityType}</td><td data-label="FIGI"><code>{r.figi}</code></td><td data-label="Country level FIGI"><code>{r.compositeFIGI}</code></td></tr>)}</tbody>
+            </table></div>
+          </Section>}
+          <Text color="secondary">Source: OpenFIGI.</Text>
+        </>
       )}
-    </StackLayout>
+    </div>
   );
 }

@@ -1,5 +1,10 @@
 /** US economy measures from FRED, in the groups the Economy page shows, and simple recession signals. */
 import type { Obs } from "./consumer";
+import { std } from "./analytics";
+import { follow, type Progress } from "./progress";
+import { num, withUnit } from "./catalog";
+import { earlier, type Back, type Move } from "./consumer-story";
+import { fredObservations } from "./fred-client";
 import { applyMeasure } from "./transform";
 
 type Freq = "D" | "W" | "M" | "Q";
@@ -97,3 +102,50 @@ export function reading(s: Signal, raw: Obs[]): Reading {
 
 /** The same rates straight from the US Treasury, for a second source check. */
 export const TREASURY_PAIRS: Record<string, string> = { DGS3MO: "ust:nominal/3_mo", DGS2: "ust:nominal/2_yr", DGS10: "ust:nominal/10_yr", DGS30: "ust:nominal/30_yr", DFII10: "ust:real/10_yr" };
+
+/** Which way is good news. Anything not listed is shown as up or down with no judgement, because a rise can be good for some people and bad for others. */
+const RISE_GOOD = new Set("HOUST HOUST5F PERMIT PERMIT5 EXHOSLUSM495S HSN1F RHORUSQ156N PAYEMS JTSJOL JTSQUR TEMPHELPS CIVPART CES0500000003 GDPC1 CP INDPRO IPMAN TCU MCUMFN DGORDER MANEMP AWHMAN RPI RRSFS PSAVERT".split(" "));
+const RISE_BAD = new Set("CPIAUCSL CPILFESL PCEPI PCEPILFE CUSR0000SEHA CUSR0000SEHC PPIACO T10YIE MICH MORTGAGE30US MORTGAGE15US UNRATE IC4WSA DFF DGS3MO DGS2 DGS10 DGS30 DFII10 TDSP DRCCLACBS DRSFRMACBS DRCRELEXFACBS".split(" "));
+export const goodWay = (id: string): 1 | -1 | 0 => (RISE_GOOD.has(id) ? 1 : RISE_BAD.has(id) ? -1 : 0);
+
+export interface Turn { r: Row; was: number | null; diff: number | null; /** Size of the change in standard deviations of the last 10 years, or in twentieths for a level. */ size: number; way: "up" | "down" | "flat"; move: Move | null; text: string }
+/**
+ * How a measure has moved. Rates and growth count as moving when they shift a quarter of their own 10 year standard deviation.
+ * Levels, such as jobs or homes, count when they shift 2%.
+ */
+export function turn(r: Row, back: Back): Turn {
+  const p = earlier(r.history, back, r.m.freq), was = p?.value ?? null, diff = was === null ? null : r.value - was;
+  const from = `${Number(r.date.slice(0, 4)) - 10}${r.date.slice(4)}`, sd = std(r.history.filter((x) => x.date > from).map((x) => x.value));
+  const relative = !r.m.points && was !== null && was > 0;
+  const size = diff === null ? 0 : relative ? (diff / was!) / 0.08 : sd > 0 ? diff / sd : 0;
+  const way = Math.abs(size) < 0.25 ? "flat" : size > 0 ? "up" : "down", good = goodWay(r.m.id);
+  const amount = diff === null ? "" : relative ? `${num(Math.abs((diff / was!) * 100), 1)}%` : r.m.unit.startsWith("%") || r.m.unit === "points" ? `${num(Math.abs(diff), 2)} points` : withUnit(Math.abs(diff), r.m.unit, 2);
+  const text = diff === null ? "No earlier figure" : Number(diff.toFixed(2)) === 0 ? "No change" : `${diff > 0 ? "Up" : "Down"} ${amount}`;
+  return { r, was, diff, size, way, move: diff === null ? null : way === "flat" || !good ? "steady" : (way === "up") === (good > 0) ? "better" : "worse", text };
+}
+
+export const value = (m: Measure, v: number) => (m.unit === "% a year" ? `${num(v, 1)}%` : withUnit(v, m.unit, m.unit === "thousand" ? 0 : 2));
+
+export interface Loaded { data: Record<string, Obs[]>; failed: string[] }
+export const START = "2000-01-01";
+let kept: Loaded | null = null, running: ReturnType<typeof follow<Loaded>> | null = null;
+export const keptEconomy = () => kept;
+/** Every series on the page, a few at a time to stay inside FRED's limit of 120 requests a minute. A complete result stays for the visit. */
+export function loadEconomy(key: string, onProgress: Progress): Promise<Loaded> {
+  running ??= follow((report) => (async () => {
+    const ids = [...new Set([...SIGNALS.map((s) => s.id), ...GROUPS.flatMap((g) => g.items.map((m) => m.id))])], out: Loaded = { data: {}, failed: [] };
+    let next = 0, done = 0;
+    const worker = async () => {
+      while (next < ids.length) {
+        const id = ids[next++];
+        try { out.data[id] = await fredObservations(id, key, START); } catch (e) { out.failed.push(`${id}: ${(e as Error).message}`); }
+        report(++done, ids.length);
+      }
+    };
+    await Promise.all([worker(), worker(), worker(), worker(), worker()]);
+    if (!out.failed.length) kept = out;
+    return out;
+  })().finally(() => { running = null; }));
+  running.watch(onProgress);
+  return running.done;
+}

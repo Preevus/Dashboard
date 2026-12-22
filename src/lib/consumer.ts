@@ -2,7 +2,7 @@
  * Consumer health scores. Our own model, following the two view design in the "Econometric Measures" notes:
  * a monthly fast pulse and a mostly quarterly credit panel, never blended into one number.
  */
-import { mean, std } from "./analytics";
+import { mean, std, varies } from "./analytics";
 import { applyMeasure } from "./transform";
 
 export type Obs = { date: string; value: number };
@@ -143,15 +143,19 @@ export interface Scored { ind: Indicator; value: number; date: string; z: number
  */
 export function scoreIndicator(ind: Indicator, series: Obs[]): Scored {
   const scored: { date: string; z: number; score: number }[] = [];
-  let avg = 0, sd = 0;
-  let from = 0;
+  // Running totals keep a daily series fast. Values are taken from the first one so the totals stay small and exact.
+  const base = series[0]?.value ?? 0, raw = series.map((p) => p.value);
+  let avg = 0, sd = 0, from = 0, sum = 0, squares = 0;
   for (let i = 0; i < series.length; i++) {
     const cutoff = `${Number(series[i].date.slice(0, 4)) - WINDOW_YEARS}${series[i].date.slice(4)}`;
-    while (series[from].date <= cutoff) from++;
+    const add = raw[i] - base; sum += add; squares += add * add;
+    while (series[from].date <= cutoff) { const d = raw[from++] - base; sum -= d; squares -= d * d; }
     if (i - from + 1 < (ind.freq === "D" ? MIN_DAILY : MIN_OBS)) continue;
-    const vals = series.slice(from, i + 1).map((p) => p.value), s = std(vals);
-    avg = mean(vals); sd = s;
-    const z = s > 0 ? (series[i].value - avg) / s : 0;
+    const n = i - from + 1;
+    avg = base + sum / n; sd = Math.sqrt(Math.max(0, (squares - (sum * sum) / n) / (n - 1)));
+    // Near flat, or at the end, work it out in full. A flat series has no spread, only rounding noise.
+    if (i === series.length - 1 || sd < 1e-5 * Math.max(1, Math.abs(avg), Math.abs(base))) { const vals = raw.slice(from, i + 1); avg = mean(vals); sd = varies(vals) ? std(vals) : 0; }
+    const z = sd > 0 ? (raw[i] - avg) / sd : 0;
     scored.push({ date: series[i].date, z, score: Math.min(100, Math.max(0, 50 + 20 * z * (ind.higherIsBetter ? 1 : -1))) });
   }
   if (!scored.length) throw new RangeError(`${ind.id}: too little history to score.`);

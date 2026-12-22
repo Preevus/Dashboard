@@ -14,7 +14,7 @@ import "./globals.css";
 import { Providers } from "@/components/Providers";
 import { Shell } from "@/components/Shell";
 
-export const metadata: Metadata = { title: "FinResearch Dashboard", description: "Multi-source financial research dashboard" };
+export const metadata: Metadata = { description: "Multi-source financial research dashboard" };
 
 const clerkOn = !!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && !!process.env.CLERK_SECRET_KEY;
 

@@ -26,11 +26,11 @@ async function resolve(ctx: Ctx): Promise<{ p: Provider } | { res: NextResponse 
 
 async function forward(req: NextRequest, p: Provider, method: "GET" | "POST", body?: string) {
   const key = req.headers.get("x-provider-key")?.trim() || undefined;
-  const sp = req.nextUrl.searchParams;
+  const sp = req.nextUrl.searchParams, check = sp.has("healthcheck");
   // Only good answers from keyless sources are shared. A cached error would outlive its cause, and an answer to a
   // request without a key would be served to people who do have one.
   const cacheFor = (ok: boolean) => ({
-    "Cache-Control": key || method === "POST" ? "private, no-store" : ok && p.auth === "none" && p.ttl > 0 ? `public, s-maxage=${p.ttl}, stale-while-revalidate=${p.ttl * 2}` : "no-store",
+    "Cache-Control": key || check || method === "POST" ? "private, no-store" : ok && p.auth === "none" && p.ttl > 0 ? `public, s-maxage=${p.ttl}, stale-while-revalidate=${p.ttl * 2}` : "no-store",
   });
   try {
     const path = sp.get("path");
@@ -38,7 +38,7 @@ async function forward(req: NextRequest, p: Provider, method: "GET" | "POST", bo
     const url = buildUpstream(p, path);
     if (!url) return fail(400, "unsafe_path", "Path or host rejected by the allowlist.");
     if (method === "POST" && !(p.postPaths ?? []).includes(url.pathname)) return fail(405, "post_not_allowed", `POST is not allowed for ${url.pathname}.`);
-    for (const [k, v] of sp) if (k !== "path" && k !== "series") url.searchParams.append(k, v);
+    for (const [k, v] of sp) if (k !== "path" && k !== "series" && k !== "healthcheck") url.searchParams.append(k, v);
 
     const h: Record<string, string> = { "User-Agent": p.id === "sec" ? secUserAgent() : p.id === "cboe" ? "Mozilla/5.0 (compatible; finresearch-dashboard)" : "finresearch-dashboard", Accept: "application/json, text/csv;q=0.9, */*;q=0.5" };
     if (method === "POST") h["Content-Type"] = "application/json";
@@ -48,7 +48,7 @@ async function forward(req: NextRequest, p: Provider, method: "GET" | "POST", bo
     // Redirects are followed only for GET, only to an allowlisted https host, at most 3 hops. Anything else is refused and named.
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), 20000);
-    let up: Response;
+    let up: Response, buf: ArrayBuffer;
     let target = url;
     try {
       for (let hop = 0; ; hop++) {
@@ -66,14 +66,16 @@ async function forward(req: NextRequest, p: Provider, method: "GET" | "POST", bo
         if (key && p.auth === "query" && p.keyName) next.searchParams.set(p.keyName, key);
         target = next;
       }
+      buf = await up.arrayBuffer(); // inside the time limit, because a source can stall after its headers
     } finally {
       clearTimeout(timer);
     }
-    const buf = await up.arrayBuffer();
     if (buf.byteLength > MAX_BYTES) return fail(502, "too_large", "Upstream response too large.");
+    // A source's web page must never run as part of this site, where the vault lives.
+    const type = up.headers.get("content-type") ?? "application/octet-stream";
     return new NextResponse(buf, {
       status: up.status,
-      headers: { ...cacheFor(up.ok), "Content-Type": up.headers.get("content-type") ?? "application/octet-stream", "X-Content-Type-Options": "nosniff" },
+      headers: { ...cacheFor(up.ok), "Content-Type": /html/i.test(type) ? "text/plain; charset=utf-8" : type, "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox" },
     });
   } catch (e) {
     if (e instanceof SourceError) return NextResponse.json(e.toJSON(), { status: e.status, headers: { "Cache-Control": "no-store" } });

@@ -6,7 +6,7 @@ import { AuthBar } from "./AuthBar";
 import { useVault } from "./Providers";
 
 const NAV: { title: string; links: [string, string][] }[] = [
-  { title: "Markets", links: [["/", "Home"], ["/macro", "Macro"], ["/sentiment", "Market sentiment"], ["/economy", "US economy"], ["/curve", "Yield curve"], ["/chart-studio", "Chart studio"], ["/market-structure", "Market structure"]] },
+  { title: "Markets", links: [["/", "Home"], ["/macro", "Macro"], ["/sentiment", "Market sentiment"], ["/economy", "US economy"], ["/curve", "Yield curve"], ["/chart-studio", "Chart studio"], ["/market-structure", "Short selling"]] },
   { title: "Analysis", links: [["/consumer", "Consumer health"], ["/portfolio", "Portfolio lab"], ["/optimiser", "Optimiser"], ["/compare", "Compare"], ["/bonds", "Bonds"]] },
   { title: "Companies", links: [["/fundamentals", "Fundamentals"], ["/valuation", "Valuation"], ["/identifiers", "Identifiers"]] },
   { title: "Settings", links: [["/vault", "Vault"], ["/health", "Source health"], ["/audit", "Audit"]] },
@@ -16,8 +16,12 @@ export function Shell({ children, auth }: { children: ReactNode; auth: boolean }
   const path = usePathname();
   const { unlocked } = useVault();
   const [open, setOpen] = useState(false);
+  const here = NAV.flatMap((g) => g.links).find(([href]) => (href === "/" ? path === "/" : path.startsWith(href)))?.[1];
   return (
     <div className="app">
+      {/* Names the browser tab after the page, so several open tabs can be told apart. */}
+      <title>{here ? `${here} | FinResearch` : "FinResearch"}</title>
+      <a className="skip" href="#content">Skip to content</a>
       <header className="side">
         <div className="brand">
           <Link href="/" onClick={() => setOpen(false)}>Fin<span>Research</span></Link>
@@ -40,7 +44,7 @@ export function Shell({ children, auth }: { children: ReactNode; auth: boolean }
           {auth && <div className="side-foot"><AuthBar /></div>}
         </div>
       </header>
-      <main className="page">{children}</main>
+      <main className="page" id="content" tabIndex={-1}>{children}</main>
     </div>
   );
 }

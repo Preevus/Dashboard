@@ -70,15 +70,18 @@ Server variables (Vercel, all environments): `SEC_USER_AGENT` (a name and contac
 
 ## Analysis pages
 
-All calculations run in the browser.
+All calculations run in the browser. Each page opens with a plain verdict and its numbers, and keeps tables and sources below.
+
+PostHog events go through `src/app/ph`, which leaves out cookies and login headers. Replies from the data proxy are sandboxed, so a source's web page cannot run on this site.
 
 | Page | What it does |
 |---|---|
 | Portfolio lab | Risk statistics, efficient frontier, minimum variance, best Sharpe, risk parity, backtest, correlation |
 | Yield curve | US Treasury par curve, spreads, bond price off bootstrapped zero rates |
-| Compare | Two series on monthly averages: correlation, regression, rolling correlation |
+| Compare | Two series on monthly averages: correlation, regression, rolling correlation. A series that never changes gives no result |
+| Short selling | FINRA short volume, short interest and days to cover (address `/market-structure`) |
 | Valuation | Discounted cash flow prefilled from SEC filings |
 | Market sentiment | Verdict, takeaways and direction from the VIX (CBOE), sector funds (yfinance), the Treasury curve, hedge fund futures positions (CFTC) and a 0 to 100 score from FRED |
 | US economy | Recession signals, inflation, housing, jobs, growth, rates and debt from FRED, with Treasury rates checked against the US Treasury |
 | Consumer health | Takeaways, direction and our own 0 to 100 scores (latest 10 year window) for US everyday finances and credit from FRED, and Australia from RBA tables |
-| Fundamentals | Analyst price targets from FinImpulse, Alpha Vantage and, yfinance (the `api/yf.py` Python function on Vercel, unofficial Yahoo data, no key) |
+| Fundamentals | Analyst price targets from FinImpulse, Alpha Vantage and yfinance (the `api/yf.py` Python function on Vercel, unofficial Yahoo data, no key) |

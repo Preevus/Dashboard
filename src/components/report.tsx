@@ -30,7 +30,7 @@ export function Meter({ score, was, when, small, plain }: { score: number; was: 
   );
 }
 
-function Spark({ points }: { points: Obs[] }) {
+export function Spark({ points }: { points: Obs[] }) {
   const from = `${Number(points[points.length - 1].date.slice(0, 4)) - 3}${points[points.length - 1].date.slice(4)}`;
   const v = points.filter((p) => p.date >= from).map((p) => p.value);
   if (v.length < 2) return null;
@@ -48,7 +48,7 @@ function MeasureChart({ v }: { v: MeasureView }) {
         markLine: { symbol: "none", silent: true, lineStyle: { type: "dashed", color: "#22304a" }, label: { position: "insideStartTop", formatter: "10 year average", color: "#22304a" }, data: [{ yAxis: v.s.mean }] } }],
     };
   }, [v]);
-  return <div className="chart-mid"><EChart option={option} /></div>;
+  return <div className="chart-mid"><EChart option={option} label="Chart of this measure over time" /></div>;
 }
 
 export function AreaRow({ a, back, words }: { a: Area; back: Back; words: Wording }) {

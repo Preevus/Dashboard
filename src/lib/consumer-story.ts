@@ -85,11 +85,19 @@ export function view(s: Scored, back: Back): MeasureView {
 }
 const step = (n: number, size: number): Move => (n >= size ? "better" : n <= -size ? "worse" : "steady");
 
-/** Average of group averages at a point `back` months before each measure's latest figure. */
-export function scoreAt(scored: Scored[], back: number): number | null {
+function average(scored: Scored[], back: number): number {
   const groups = new Map<string, number[]>();
-  for (const s of scored) { const p = valueAt(s, back); if (p) groups.set(s.ind.group, [...(groups.get(s.ind.group) ?? []), onScale(s, p.value)]); }
-  return groups.size ? mean([...groups.values()].map(mean)) : null;
+  for (const s of scored) groups.set(s.ind.group, [...(groups.get(s.ind.group) ?? []), onScale(s, valueAt(s, back)!.value)]);
+  return mean([...groups.values()].map(mean));
+}
+/**
+ * Average of group averages at a point `back` months before each measure's latest figure.
+ * The change comes only from measures with a figure at both dates, so a series that starts late cannot move the score.
+ */
+export function scoreAt(scored: Scored[], back: number): number | null {
+  const both = scored.filter((s) => valueAt(s, back));
+  if (!both.length) return null;
+  return back === 0 ? average(both, 0) : Math.min(100, Math.max(0, average(scored, 0) - average(both, 0) + average(both, back)));
 }
 
 export interface Area { name: string; score: number; was: number | null; change: number | null; move: Move | null; items: MeasureView[] }
