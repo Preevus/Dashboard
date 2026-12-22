@@ -7,7 +7,10 @@ import { priceFromYield, yieldFromPrice } from "@/lib/bond";
 import { proxyFetch, shareClass } from "@/lib/client-fetch";
 import { testProvider } from "@/lib/health";
 import { forgetPrices, loadReturns } from "@/lib/prices";
-import { finnhubQuote } from "@/lib/transform";
+import { fredSeries } from "@/lib/adapters/fred";
+import { applyMeasure, finnhubQuote } from "@/lib/transform";
+import { decryptKeys, saveBlob, type VaultBlob } from "@/lib/vault";
+import { GET as verifyGET } from "../src/app/api/verify/route";
 import { GET } from "../src/app/api/data/[provider]/route";
 
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); vi.unstubAllEnvs(); clearAudit(); });
@@ -89,5 +92,33 @@ describe("portfolio prices", () => {
     expect((await loadReturns(syms, { massive: "k" }, false)).matrix.columns).toHaveLength(7);
     expect(f).toHaveBeenCalledTimes(7);
     forgetPrices();
+  });
+});
+
+describe("second bug check", () => {
+  it("does not share an answer whose second source failed", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-22T00:00:00Z"), toFake: ["Date"] });
+    let fredUp = false;
+    vi.stubGlobal("fetch", vi.fn(async (u: string | URL) => String(u).includes("stlouisfed")
+      ? (fredUp ? new Response("observation_date,DGS10\n2026-12-18,4.1") : new Response("", { status: 503 }))
+      : new Response("Date,10 Yr\n12/18/2026,4.1")));
+    const ask = async () => { const r = await verifyGET(new (class extends Request { nextUrl = new URL(this.url); })("http://x/api/verify?ref=ust:nominal/10_yr") as never); return [(await r.json()).check.status, r.headers.get("cache-control")]; };
+    expect(await ask()).toEqual(["second_source_failed", "no-store"]);
+    fredUp = true;
+    expect(await ask()).toEqual(["verified", expect.stringContaining("s-maxage")]);
+  });
+  it("points to the Vault when FRED refuses a download without a key", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("fetch failed"); }));
+    await expect(fredSeries("UNRATE")).rejects.toMatchObject({ code: "fred_key_needed", message: expect.stringContaining("Vault") });
+  });
+  it("gives daily year on year values when the date a year earlier was not a trading day", () => {
+    const p = [{ date: "2025-12-19", value: 100 }, { date: "2025-12-22", value: 200 }, { date: "2026-12-21", value: 110 }];
+    expect(applyMeasure(p, "yoy", "D")).toEqual([{ date: "2026-12-21", value: expect.closeTo(10, 9) }]);
+    expect(applyMeasure([{ date: "2025-12-10", value: 100 }, { date: "2026-12-21", value: 110 }], "yoy", "D")).toEqual([]);
+  });
+  it("explains a damaged vault and blocked storage in plain words", async () => {
+    for (const b of [{}, [], { salt: "%%", iv: "a", data: "b", iterations: 1 }]) await expect(decryptKeys(b as VaultBlob, "longpassphrase")).rejects.toThrow("Wrong passphrase or corrupted vault.");
+    vi.stubGlobal("localStorage", { setItem() { throw new Error("denied"); } });
+    expect(() => saveBlob({} as VaultBlob)).toThrow(/nothing was saved/);
   });
 });

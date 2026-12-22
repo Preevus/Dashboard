@@ -78,7 +78,7 @@ export default function Fundamentals() {
   return (
     <StackLayout gap={3}>
       <PageHeader title="Fundamentals" />
-      <FlexLayout gap={1} align="end">
+      <FlexLayout gap={1} align="end" wrap>
         <FormField><FormFieldLabel>Symbol</FormFieldLabel><Input inputProps={onEnter(load, !busy && !!symbol.trim())} value={symbol} onChange={(e) => setSymbol((e.target as HTMLInputElement).value)} /></FormField>
         <Button sentiment="accented" onClick={load} disabled={busy || !symbol.trim()}>Load overview</Button>
         <Button onClick={loadTargets} disabled={loadingTargets || !symbol.trim()}>Load price targets</Button>

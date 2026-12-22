@@ -79,7 +79,7 @@ export default function Macro() {
   async function search() {
     setBusy(true); setErr(null); setHits(null);
     try {
-      if (!keys.fred) throw new Error("Searching all of FRED needs your free FRED API key in the Vault. Without one you can still load any series by its ID below.");
+      if (!keys.fred) throw new Error("Searching all of FRED needs your free FRED API key in the Vault.");
       const j = await proxyFetch<{ seriess?: Record<string, string>[] }>("fred", { path: "/series/search", search_text: q.trim(), file_type: "json", limit: "40", order_by: "popularity", sort_order: "desc" }, keys.fred);
       setHits((j.seriess ?? []).map((x) => ({
         id: x.id, title: x.title, end: x.observation_end, freq: x.frequency_short, units: x.units_short, sa: x.seasonal_adjustment_short, fresh: checkFresh(x.observation_end).fresh,

@@ -53,7 +53,7 @@ export default function VaultPage() {
             </FormField>
           ))}
           <div>
-            <Button sentiment="accented" disabled={pass.length < 8} onClick={() => run(() => v.save(pass, { ...v.keys, ...Object.fromEntries(Object.entries(draft).filter(([, x]) => x.trim())) }).then(() => setDraft({})), "Saved and re-encrypted.")}>Save keys</Button>
+            <Button sentiment="accented" disabled={pass.length < 8} onClick={() => run(() => v.save(pass, Object.fromEntries(Object.entries(draft).filter(([, x]) => x.trim()))).then(() => setDraft({})), "Saved and re-encrypted.")}>Save keys</Button>
           </div>
           <Text color="secondary">Saving needs your current passphrase in the box above.</Text>
         </Section>

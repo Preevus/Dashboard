@@ -22,8 +22,8 @@ export async function encryptKeys(keys: Keys, pass: string): Promise<VaultBlob> 
 }
 
 export async function decryptKeys(blob: VaultBlob, pass: string): Promise<Keys> {
-  const key = await derive(pass, unb64(blob.salt), blob.iterations);
   try {
+    const key = await derive(pass, unb64(blob.salt), blob.iterations);
     const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(blob.iv) }, key, unb64(blob.data));
     return JSON.parse(new TextDecoder().decode(pt)) as Keys;
   } catch {
@@ -34,5 +34,8 @@ export async function decryptKeys(blob: VaultBlob, pass: string): Promise<Keys> 
 export const loadBlob = (): VaultBlob | null => {
   try { const s = localStorage.getItem(STORAGE); return s ? (JSON.parse(s) as VaultBlob) : null; } catch { return null; }
 };
-export const saveBlob = (b: VaultBlob) => localStorage.setItem(STORAGE, JSON.stringify(b));
-export const clearBlob = () => localStorage.removeItem(STORAGE);
+export const saveBlob = (b: VaultBlob) => {
+  try { localStorage.setItem(STORAGE, JSON.stringify(b)); }
+  catch { throw new Error("This browser is blocking storage or has run out of it, so nothing was saved. Allow site data for this page and try again."); }
+};
+export const clearBlob = () => { try { localStorage.removeItem(STORAGE); } catch { /* storage blocked, so nothing is stored */ } };

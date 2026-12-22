@@ -3,7 +3,7 @@ import { SourceError, finishSeries, inferFrequency, parseCsv, upstream, type Poi
 const CITATION = "Federal Reserve Bank of St. Louis, FRED (https://fred.stlouisfed.org). Underlying data owners are named in each series' notes.";
 const ID_RE = /^[A-Za-z0-9_.-]{1,40}$/;
 
-/** fred:DFF. With a key, uses the JSON API for metadata. Without one, uses the keyless CSV export. */
+/** fred:DFF. With a key, uses the JSON API for metadata. Without one, tries the website CSV export, which FRED mostly refuses. */
 export async function fredSeries(seriesId: string, key?: string): Promise<Series> {
   if (!ID_RE.test(seriesId)) throw new SourceError("bad_ref", `Invalid FRED id '${seriesId}'.`, 400);
   const id = seriesId.toUpperCase();
@@ -17,8 +17,10 @@ export async function fredSeries(seriesId: string, key?: string): Promise<Series
     const points: Point[] = (o.observations ?? []).filter((r) => r.value !== ".").map((r) => ({ date: r.date, value: Number(r.value) }));
     return finishSeries({ ref: `fred:${id}`, title: m?.title ?? id, units: m?.units_short, frequency: m?.frequency_short, citation: CITATION, points });
   }
-  const r = await upstream(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${encodeURIComponent(id)}`);
-  if (!r.ok) throw new SourceError("fred_rejected", `FRED CSV export returned HTTP ${r.status} for ${id}.`, 502);
+  // The FRED website refuses some automated downloads. The keyed API is the supported route, so point there.
+  const r = await upstream(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${encodeURIComponent(id)}`).catch(() => null);
+  if (!r || (!r.ok && r.status !== 404)) throw new SourceError("fred_key_needed", `FRED refused to send ${id} without a key${r ? ` (HTTP ${r.status})` : ""}. Unlock your Vault with your FRED key and load it again.`, 502);
+  if (!r.ok) throw new SourceError("fred_rejected", `FRED has no series called ${id}.`, 404);
   const rows = parseCsv(await r.text());
   const col = rows[0]?.findIndex((h) => h.trim().toUpperCase() === id) ?? -1;
   if (col < 1) throw new SourceError("unexpected_shape", `FRED CSV for ${id} had no column named ${id}.`, 502);

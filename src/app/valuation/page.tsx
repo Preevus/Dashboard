@@ -24,7 +24,7 @@ type Key = (typeof FIELDS)[number][0];
 
 async function latest(ticker: string, taxonomy: string, tag: string, freq: "A" | "Q") {
   const s = await proxyFetch<Series>("sec", { series: `sec:${ticker}/${taxonomy}/${tag}?freq=${freq}` });
-  return s.points.at(-1)!;
+  return { ...s.points.at(-1)!, units: s.units ?? "" };
 }
 
 export default function Valuation() {
@@ -34,9 +34,17 @@ export default function Valuation() {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState("");
+  const [currency, setCurrency] = useState("USD");
 
   async function prefill() {
-    setBusy(true); setErr(null); setNotes([]);
+    setBusy(true); setErr(null); setNotes([]); setCurrency("USD");
+    let cur = "";
+    // Foreign companies can report in another currency, so amounts in different currencies are never mixed.
+    const money = async (tag: string, freq: "A" | "Q") => {
+      const p = await latest(t, "us-gaap", tag, freq);
+      if (cur && p.units !== cur) throw new Error(`It is reported in ${p.units}, while cash flow is in ${cur}.`);
+      return p;
+    };
     setF((x) => ({ ...x, fcf: "", cash: "", debt: "", shares: "", price: "" }));
     const t = shareClass(ticker.trim().toUpperCase());
     const out: string[] = [];
@@ -45,39 +53,41 @@ export default function Valuation() {
     };
     const put = (k: Key, v: number) => setF((x) => ({ ...x, [k]: (v / M).toFixed(0) }));
     await attempt("Free cash flow", async () => {
-      const cfo = await latest(t, "us-gaap", "NetCashProvidedByUsedInOperatingActivities", "A");
+      const cfo = await money("NetCashProvidedByUsedInOperatingActivities", "A");
+      cur = cfo.units; setCurrency(cur);
       // Companies file capital spending under either label (Newmont uses the second), so take the one for the same year.
-      const found = await Promise.all(CAPEX_TAGS.map((tag) => latest(t, "us-gaap", tag, "A").catch(() => null)));
+      const found = await Promise.all(CAPEX_TAGS.map((tag) => money(tag, "A").catch(() => null)));
       const capex = found.find((x) => x?.date === cfo.date);
       if (!capex) throw new Error(`No capital spending figure was found for the year to ${cfo.date}.`);
       put("fcf", cfo.value - capex.value);
       out.push(`Free cash flow is operating cash flow (${millions(cfo.value)}) less capital spending (${millions(capex.value)}) for the year to ${cfo.date}.`);
     });
     await attempt("Cash", async () => {
-      const p = await latest(t, "us-gaap", "CashAndCashEquivalentsAtCarryingValue", "Q");
+      const p = await money("CashAndCashEquivalentsAtCarryingValue", "Q");
       let total = p.value;
       const added: string[] = [];
       // Not every company holds these. Only figures from the same balance sheet date are added.
       for (const [tag, name] of [["MarketableSecuritiesCurrent", "short term securities"], ["MarketableSecuritiesNoncurrent", "long term securities"]]) {
-        const m = await latest(t, "us-gaap", tag, "Q").catch(() => null);
+        const m = await money(tag, "Q").catch(() => null);
         if (m && m.date === p.date) { total += m.value; added.push(name); }
       }
       put("cash", total);
       out.push(`Cash${added.length ? ` plus ${added.join(" and ")}` : ""} as at ${p.date}.${added.length ? "" : " No marketable securities were found for that date."}`);
     });
-    await attempt("Market price", async () => {
+    if (cur && cur !== "USD") out.push(`${t} reports in ${cur} and its US price is in US dollars, so the price was not filled in. To compare, enter a price in ${cur}.`);
+    else await attempt("Market price", async () => {
       const r = await tracked("yfinance", t, "/api/yf", `/api/yf?symbol=${encodeURIComponent(t)}`);
       const price = r.ok ? ((await r.json()) as { targets?: { current?: number } }).targets?.current : undefined;
       if (!price) throw new Error("yfinance did not return a price.");
       setF((x) => ({ ...x, price: price.toFixed(2) })); out.push("Market price is from yfinance, an unofficial source, and may be delayed.");
     });
-    await attempt("Debt", async () => { const p = await latest(t, "us-gaap", "LongTermDebt", "Q"); put("debt", p.value); out.push(`Long term debt as at ${p.date}. Short term borrowings are not included.`); });
+    await attempt("Debt", async () => { const p = await money("LongTermDebt", "Q"); put("debt", p.value); out.push(`Long term debt as at ${p.date}. Short term borrowings are not included.`); });
     await attempt("Shares", async () => {
       let first: unknown;
       for (const [taxonomy, tag, note] of SHARE_TAGS) {
         try {
           const p = await latest(t, taxonomy, tag, "Q");
-          put("shares", p.value); out.push(`${note} ${p.date}. Check companies with several share classes.`);
+          put("shares", p.value); out.push(`${note} ${p.date}. Check companies with several share classes, and foreign companies, where one US listed share can stand for several ordinary shares.`);
           return;
         } catch (e) { first ??= e; }
       }
@@ -112,7 +122,7 @@ export default function Valuation() {
       <PageHeader title="Discounted cash flow">
         Starting figures come from SEC filings. Every input is editable. The result depends heavily on your growth and discount rate assumptions, and is not advice.
       </PageHeader>
-      <FlexLayout gap={1} align="end">
+      <FlexLayout gap={1} align="end" wrap>
         <FormField><FormFieldLabel>US ticker</FormFieldLabel><Input value={ticker} onChange={(e) => setTicker(val(e))} inputProps={onEnter(prefill, !busy && !!ticker.trim())} /></FormField>
         <Button sentiment="accented" onClick={prefill} disabled={busy || !ticker.trim()}>{busy ? "Reading filings" : "Load from SEC"}</Button>
       </FlexLayout>
@@ -125,7 +135,7 @@ export default function Valuation() {
       <ErrorBanner message={err ?? problem} />
       {noValue && <Section title="No value per share"><Text>{noValue}</Text></Section>}
       {result && (
-        <Section title={`Value per share ${result.perShare.toFixed(2)}`}>
+        <Section title={`Value per share ${result.perShare.toFixed(2)}${currency === "USD" ? "" : ` ${currency}`}`}>
           {market !== null && (
             <Text>
               <strong>Market price {market.toFixed(2)}.</strong> With your inputs the model is {Math.abs((result.perShare / market - 1) * 100).toFixed(0)}% {result.perShare < market ? "below" : "above"} it.

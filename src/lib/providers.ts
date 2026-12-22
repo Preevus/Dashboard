@@ -27,7 +27,7 @@ export const PROVIDERS: Record<string, Provider> = {
   fred: {
     ttl: 86400, id: "fred", label: "FRED", hosts: ["api.stlouisfed.org", "fred.stlouisfed.org"], base: "https://api.stlouisfed.org/fred",
     auth: "query", keyName: "api_key", healthPath: "/series?series_id=DFF", enabled: true, adapter: "fred",
-    keyHelp: "Optional. Series fetches work keyless via the CSV export. Search and metadata need a FRED API key.",
+    keyHelp: "Free from FRED. Needed for US series, search and consumer health, because the FRED website now refuses most downloads without a key.",
   },
   rba: {
     ttl: 86400, id: "rba", label: "RBA", hosts: ["www.rba.gov.au"], base: "https://www.rba.gov.au",

@@ -9,7 +9,8 @@ interface VaultCtx {
   keys: Keys;
   create(pass: string, keys: Keys): Promise<void>;
   unlock(pass: string): Promise<void>;
-  save(pass: string, keys: Keys): Promise<void>;
+  /** Adds or replaces the given keys and keeps every other saved key. */
+  save(pass: string, changes: Keys): Promise<void>;
   lock(): void;
   wipe(): void;
 }
@@ -28,10 +29,12 @@ export function Providers({ children }: { children: ReactNode }) {
   // Read after mounting, so the first render matches the server page.
   useEffect(() => { setHasVault(!!loadBlob()); }, []);
 
-  const save = useCallback(async (pass: string, k: Keys) => {
+  const save = useCallback(async (pass: string, changes: Keys) => {
     // A mistyped passphrase here would lock the owner out of every saved key, so it must open the current vault first.
     const current = loadBlob();
-    if (current) await decryptKeys(current, pass).catch(() => { throw new Error("That passphrase does not open this vault, so nothing was saved."); });
+    // Start from what is stored now, as another tab may have saved keys since this one was unlocked.
+    const saved: Keys = current ? await decryptKeys(current, pass).catch(() => { throw new Error("That passphrase does not open this vault, so nothing was saved."); }) : {};
+    const k = { ...saved, ...changes };
     saveBlob(await encryptKeys(k, pass));
     setKeys(k); setUnlocked(true); setHasVault(true);
   }, []);

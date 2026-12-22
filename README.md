@@ -11,7 +11,7 @@ Next.js 16 dashboard using the Salt design system (`@salt-ds/core`, `@salt-ds/th
 
 | Source | Access | Key |
 |---|---|---|
-| FRED | `fred:DFF` via adapter (keyless CSV, or JSON API with key) | optional |
+| FRED | `fred:DFF` via adapter (JSON API with key; the website CSV is tried without one, but FRED refuses most of those) | needed in practice |
 | ECB Data Portal | `ecb:EXR/D.USD.EUR.SP00.A` (SDMX-JSON) | none |
 | RBA | `rba:F1/FIRMMCRTD` (table CSV) | none |
 | ABS | `abs:CPI/1.10001.10.50.Q` (Data API, SDMX-CSV) | none |

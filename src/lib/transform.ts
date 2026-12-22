@@ -131,7 +131,13 @@ export function applyMeasure(points: { date: string; value: number }[], measure:
   const earlier = (date: string, i: number): number | undefined => {
     if (measure !== "yoy") return monthly ? by.get(String(monthIndex(date) - 12 / n!)) : points[i - 1]?.value;
     if (monthly) return by.get(String(monthIndex(date) - 12));
-    if (n === 365) { const d = new Date(`${date}T00:00:00Z`); d.setUTCFullYear(d.getUTCFullYear() - 1); return by.get(d.toISOString().slice(0, 10)); }
+    if (n === 365) {
+      // A year earlier can fall on a weekend or holiday, so use the last value in the week up to it.
+      const d = new Date(`${date}T00:00:00Z`); d.setUTCFullYear(d.getUTCFullYear() - 1);
+      const day = d.toISOString().slice(0, 10);
+      for (let off = 0; off >= -6; off--) { const v = by.get(shiftDays(day, off)); if (v !== undefined) return v; }
+      return undefined;
+    }
     // Weekly and fortnightly: 52 weeks earlier, allowing a few days for holiday shifts.
     for (const off of [0, -1, 1, -2, 2, -3, 3]) { const v = by.get(shiftDays(date, off - 364)); if (v !== undefined) return v; }
     return undefined;
