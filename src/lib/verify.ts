@@ -30,7 +30,8 @@ export const LABEL: Record<VerifyStatus, string> = {
 };
 
 const passes = (absDiff: number, relDiff: number, tol: Tolerance): boolean =>
-  (tol.abs !== undefined && absDiff <= tol.abs) || (tol.rel !== undefined && relDiff <= tol.rel);
+  // The small allowance stops 1.02 against 1.00 failing a 0.02 limit through floating point rounding.
+  (tol.abs !== undefined && absDiff <= tol.abs + 1e-9) || (tol.rel !== undefined && relDiff <= tol.rel + 1e-9);
 
 /** Mean per calendar month, keyed YYYY-MM-01. Used when one source is monthly and the other is finer. */
 export function toMonthly(obs: Obs[]): Obs[] {

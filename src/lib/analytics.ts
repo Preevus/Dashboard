@@ -44,6 +44,7 @@ export const portfolioReturns = (rows: number[][], w: number[]) => rows.map((r) 
 
 /** Project onto { w : sum w = 1, 0 <= w <= cap } by bisection on the shift. */
 export function projectCapped(v: number[], cap = 1): number[] {
+  if (!(cap > 0)) throw new RangeError("Max weight must be a number above zero, for example 50.");
   if (cap * v.length < 1 - 1e-12) throw new RangeError("Max weight times the number of assets must be at least 100%.");
   let lo = Math.min(...v) - 1, hi = Math.max(...v);
   for (let i = 0; i < 100; i++) {
@@ -81,9 +82,10 @@ export function frontier(rows: number[][], cap = 1, rf = 0, n = 30): Frontier {
   return { points, minVar: points[0].w, maxSharpe: best.w };
 }
 
-/** Weights where every asset contributes the same share of risk. */
-export function riskParity(rows: number[][], iters = 500): number[] {
+/** Weights where every asset contributes the same share of risk. Null when an asset's price never moves, as it carries no risk to share. */
+export function riskParity(rows: number[][], iters = 500): number[] | null {
   const c = covMatrix(rows), n = c.length;
+  if (c.some((r, i) => !(r[i] > 1e-16))) return null;
   let w = c.map((r, i) => 1 / Math.sqrt(r[i]));
   for (let k = 0; k < iters; k++) {
     for (let i = 0; i < n; i++) {
@@ -136,6 +138,7 @@ export function discountFactors(par: CurvePoint[], years: number): number[] {
 }
 /** Price of a semi annual coupon bond on a coupon date, off the bootstrapped curve. */
 export function priceOffCurve(par: CurvePoint[], couponPct: number, years: number, face = 100): number {
+  if (Math.abs(years * 2 - Math.round(years * 2)) > 1e-6) throw new RangeError("Maturity must be in steps of half a year.");
   const df = discountFactors(par, years);
   if (!df.length) throw new RangeError("Maturity must be at least half a year.");
   return df.reduce((s, d) => s + (face * couponPct / 200) * d, 0) + face * df[df.length - 1];
@@ -145,6 +148,7 @@ export interface DcfInput { fcf: number; growth: number; terminalGrowth: number;
 export function dcf(i: DcfInput): { pvFlows: number; pvTerminal: number; equity: number; perShare: number } {
   if (![i.fcf, i.growth, i.terminalGrowth, i.rate, i.years, i.cash, i.debt, i.shares].every(Number.isFinite)) throw new RangeError("Fill in every input with a number.");
   if (i.rate <= i.terminalGrowth) throw new RangeError("Discount rate must be above terminal growth.");
+  if (!Number.isInteger(i.years) || i.years < 1) throw new RangeError("Forecast years must be a whole number of 1 or more.");
   if (i.shares <= 0) throw new RangeError("Shares must be above zero.");
   let f = i.fcf, pvFlows = 0;
   for (let y = 1; y <= i.years; y++) { f *= 1 + i.growth; pvFlows += f / (1 + i.rate) ** y; }

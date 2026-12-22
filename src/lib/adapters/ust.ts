@@ -48,7 +48,7 @@ async function year(kind: string, y: number): Promise<{ date: string; v: Record<
 
 /** ust:nominal/10_yr. Kinds: nominal, real, bill, long_term, real_long_term. Reads this year and last, straight from home.treasury.gov. */
 export async function ustSeries(kind: string, tenor: string): Promise<Series> {
-  if (!(kind in CURVES) || !/^[a-z0-9_]{1,20}$/.test(tenor)) throw new SourceError("bad_ref", "Treasury refs look like ust:nominal/10_yr. Kinds: " + Object.keys(CURVES).join(", "), 400);
+  if (!Object.hasOwn(CURVES, kind) || !/^[a-z0-9_]{1,20}$/.test(tenor)) throw new SourceError("bad_ref", "Treasury refs look like ust:nominal/10_yr. Kinds: " + Object.keys(CURVES).join(", "), 400);
   const y = Number(todayAEST().slice(0, 4));
   const [cur, prev] = await Promise.all([year(kind, y), year(kind, y - 1).catch(() => [])]);
   const rows = [...prev, ...cur];

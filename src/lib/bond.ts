@@ -2,9 +2,11 @@
 export interface Bond { face: number; couponRate: number; years: number; freq: number }
 
 const periods = (b: Bond) => Math.round(b.years * b.freq);
+const wholePeriods = (b: Bond) => Math.abs(b.years * b.freq - periods(b)) < 1e-6;
 
 function check(b: Bond) {
   if (!(b.face > 0) || !(b.freq >= 1) || !Number.isInteger(b.freq) || !(periods(b) >= 1) || b.couponRate < 0) throw new RangeError("Invalid bond: need face above 0, whole payments per year, at least one period and a coupon of 0 or more.");
+  if (!wholePeriods(b)) throw new RangeError(`Years to maturity must be a whole number of payment periods. With ${b.freq} payments a year, use steps of ${+(1 / b.freq).toFixed(4)}.`);
 }
 
 /** Present value of the cash flows at a given yield. */
@@ -15,33 +17,27 @@ export function priceFromYield(b: Bond, y: number): number {
   const r = y / b.freq;
   if (Math.abs(r) < 1e-12) return c * n + b.face;
   const d = Math.pow(1 + r, -n);
-  return c * ((1 - d) / r) + b.face * d;
+  // A zero coupon bond skips the annuity so that 0 times infinity never appears.
+  return (c === 0 ? 0 : c * ((1 - d) / r)) + b.face * d;
 }
 
 /**
- * Yield to maturity from a price. Bisection on a bracket that always contains the answer for positive prices,
- * finished with Newton steps for speed. Throws when the price is outside what any yield above -99% can give.
+ * Yield to maturity from a price, by bisection. Price always falls as yield rises, so halving the bracket cannot
+ * stall or leave it. Throws when the price is outside what any yield above -99% a period can give.
  */
-export function yieldFromPrice(b: Bond, price: number, tol = 1e-12): number {
+export function yieldFromPrice(b: Bond, price: number): number {
   check(b);
   if (!(price > 0)) throw new RangeError("Price must be above 0.");
   let lo = -0.99 * b.freq;
   let hi = 10;
-  // Price falls as yield rises. Widen the upper bound if needed.
   while (priceFromYield(b, hi) > price && hi < 1e4) hi *= 2;
   if (priceFromYield(b, lo) < price || priceFromYield(b, hi) > price) throw new RangeError("No yield reproduces that price.");
-  let y = (lo + hi) / 2;
   for (let i = 0; i < 200; i++) {
-    const f = priceFromYield(b, y) - price;
-    if (Math.abs(f) < tol * Math.max(1, price)) return y;
-    if (f > 0) lo = y; else hi = y;
-    // Newton step using the numerical slope, kept only if it stays inside the bracket.
-    const h = 1e-6;
-    const slope = (priceFromYield(b, y + h) - priceFromYield(b, y - h)) / (2 * h);
-    const next = y - f / slope;
-    y = Number.isFinite(next) && next > lo && next < hi ? next : (lo + hi) / 2;
+    const mid = (lo + hi) / 2;
+    if (mid === lo || mid === hi) break;
+    if (priceFromYield(b, mid) > price) lo = mid; else hi = mid;
   }
-  return y;
+  return (lo + hi) / 2;
 }
 
 export interface Risk { price: number; macaulay: number; modified: number; convexity: number; dv01: number }

@@ -1,4 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { priceFromYield, yieldFromPrice } from "@/lib/bond";
+import { applyMeasure } from "@/lib/transform";
+import { compareSeries } from "@/lib/verify";
 import { backtest, dcf, discountFactors, frontier, maxDrawdown, priceOffCurve, regression, riskParity, stats, varCvar, covMatrix, projectCapped } from "@/lib/analytics";
 import { composite, INDICATORS, prepare, scoreIndicator } from "@/lib/consumer";
 import { taylorRule } from "@/lib/taylor";
@@ -29,7 +32,7 @@ describe("portfolio maths", () => {
     expect(frontier(two).minVar[0]).toBeCloseTo(exact, 3);
   });
   it("risk parity equalises risk contributions", () => {
-    const w = riskParity(rows), c = covMatrix(rows);
+    const w = riskParity(rows)!, c = covMatrix(rows);
     const rc = w.map((x, i) => x * c[i].reduce((s, v, j) => s + v * w[j], 0));
     for (const v of rc) expect(v / rc[0]).toBeCloseTo(1, 4);
   });
@@ -94,5 +97,39 @@ describe("Taylor rule", () => {
     expect(rows[0].gap).toBeCloseTo(1);
     expect(rows[0].rule).toBeCloseTo(2 + 3 + 0.5 + 0.5);
     expect(rows[0].actual).toBe(4);
+  });
+});
+
+describe("audit regressions", () => {
+  const row = (date: string, value: number) => ({ date, value });
+  it("solves a deeply discounted long bond", () => {
+    const b = { face: 100, couponRate: 0.047974885580118226, years: 40, freq: 2 };
+    expect(yieldFromPrice(b, 18.63672047712993)).toBeCloseTo(0.2574909755575894, 8);
+    for (const freq of [1, 2, 4, 12]) for (const couponRate of [0, 0.01, 0.15]) for (const y of [-0.02, 0.05, 0.28]) {
+      const x = { face: 100, couponRate, years: 40, freq };
+      expect(yieldFromPrice(x, priceFromYield(x, y))).toBeCloseTo(y, 8);
+    }
+  });
+  it("leaves a gap rather than comparing the wrong month", () => {
+    const months = ["2025-08", "2025-09", "2025-11", "2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10"];
+    const s = months.map((m, i) => row(`${m}-01`, 100 + i));
+    const yoy = new Map(applyMeasure(s, "yoy", "M").map((p) => [p.date, p.value]));
+    expect(yoy.get("2026-09-01")).toBeCloseTo((112 / 101 - 1) * 100, 10);
+    expect(yoy.has("2026-10-01")).toBe(false);
+    expect(applyMeasure(s, "change", "M").some((p) => p.date === "2025-11-01")).toBe(false);
+  });
+  it("matches month end stamps and keeps dates aligned around a zero", () => {
+    expect(applyMeasure([row("2025-02-28", 10), row("2025-03-31", 11)], "pct", "M")[0].value).toBeCloseTo(10, 10);
+    expect(applyMeasure([row("a", 10), row("b", 0), row("c", 20), row("d", 30)], "pct")).toEqual([row("b", -100), row("d", 50)]);
+  });
+  it("rejects inputs that used to be accepted silently", () => {
+    expect(() => projectCapped([0, 0], Number("50%") / 100)).toThrow();
+    expect(riskParity(Array.from({ length: 40 }, (_, i) => [0, Math.sin(i) / 100]))).toBeNull();
+    expect(() => priceFromYield({ face: 100, couponRate: 0.05, years: 10.3, freq: 2 }, 0.06)).toThrow();
+    expect(() => priceOffCurve([{ t: 1, y: 4 }], 4, 10.3)).toThrow();
+    for (const years of [0, -3, 5.9]) expect(() => dcf({ fcf: 100, growth: 0, terminalGrowth: 0, rate: 0.1, years, cash: 0, debt: 0, shares: 1 })).toThrow();
+  });
+  it("accepts a gap exactly at the limit", () => {
+    expect(compareSeries("a", "b", [{ t: "1", v: 1.02 }], [{ t: "1", v: 1 }], { abs: 0.02 }).status).toBe("verified");
   });
 });

@@ -51,12 +51,12 @@ export default function PortfolioLab() {
       { name: "Your weights", w: mine },
       { name: "Minimum variance", w: f.minVar },
       { name: "Best Sharpe", w: f.maxSharpe },
-      { name: "Risk parity", w: riskParity(rows) },
+      ...[riskParity(rows)].flatMap((w) => (w ? [{ name: "Risk parity", w }] : [])),
     ].map((b) => ({ ...b, s: stats(portfolioReturns(rows, b.w)), path: equity(backtest(rows, b.w, 21)) }));
     const bi = bench ? p.matrix.columns.indexOf(bench) : -1;
     const benchRow = bi >= 0 ? p.matrix.data.map((r) => r[bi]) : null;
     const cols = columns(rows);
-    const heat = cols.flatMap((a, i) => cols.map((b, j) => [i, j, Number(corr(a, b).toFixed(2))]));
+    const heat = cols.flatMap((a, i) => cols.map((b, j) => [i, j, Number.isFinite(corr(a, b)) ? Number(corr(a, b).toFixed(2)) : "-"]));
     return { books, f, heat, benchRow, syms, dates: [p.matrix.dates[0], ...p.matrix.dates] };
   }, [set]);
 
@@ -109,7 +109,7 @@ export default function PortfolioLab() {
                   <td className="num">{pct(b.s.maxDrawdown)}</td><td className="num">{pct(b.s.var95)}</td><td className="num">{pct(b.s.cvar95)}</td></tr>
               ))}</tbody>
             </table>
-            <Text color="secondary">Return and volatility are annualised. Sharpe uses a zero risk free rate. Risk parity ignores the max weight.</Text>
+            <Text color="secondary">Return and volatility are annualised. Sharpe uses a zero risk free rate. Risk parity ignores the max weight{model.books.some((b) => b.name === "Risk parity") ? "." : ", and is left out here because one price never moves."}</Text>
           </Section>
           <Section title="Efficient frontier"><EChart option={charts.frontier} /></Section>
           <Section title="Backtest, growth of 1, rebalanced every 21 trading days"><EChart option={charts.growth} /><Text color="secondary">Optimised weights are fitted on the same period they are tested on, so they look better here than they would going forward.</Text></Section>

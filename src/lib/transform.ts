@@ -114,22 +114,33 @@ export function periodsPerYear(freq?: string): number | null {
   return word ? PERIODS[word] : null;
 }
 
-/** Apply a measure. change is the one period difference, pct the one period % change, yoy the % change on the same period a year earlier. */
+const monthIndex = (date: string) => Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7)) - 1;
+const shiftDays = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * Apply a measure. change is the one period difference, pct the one period % change, yoy the % change on the same period
+ * a year earlier. Earlier periods are matched by date, so a gap in a series gives no value instead of a wrong one.
+ */
 export function applyMeasure(points: { date: string; value: number }[], measure: Measure, freq?: string): { date: string; value: number }[] {
   if (measure === "level") return points;
-  if (measure === "change") return points.slice(1).map((p, i) => ({ date: p.date, value: p.value - points[i].value }));
-  if (measure === "pct") return points.slice(1).filter((_, i) => points[i].value !== 0).map((p, i) => ({ date: p.date, value: (p.value / points[i].value - 1) * 100 }));
   const n = periodsPerYear(freq);
-  if (!n) return [];
-  if (n === 365) { // daily: match the observation one calendar year earlier
-    const by = new Map(points.map((p) => [p.date, p.value]));
-    return points.flatMap((p) => {
-      const d = new Date(`${p.date}T00:00:00Z`); d.setUTCFullYear(d.getUTCFullYear() - 1);
-      const prev = by.get(d.toISOString().slice(0, 10));
-      return prev ? [{ date: p.date, value: (p.value / prev - 1) * 100 }] : [];
-    });
-  }
-  return points.slice(n).filter((_, i) => points[i].value !== 0).map((p, i) => ({ date: p.date, value: (p.value / points[i].value - 1) * 100 }));
+  if (measure === "yoy" && !n) return [];
+  const monthly = !!n && n <= 12; // monthly or slower: compare by calendar month, whatever day the source stamps
+  const key = (date: string) => (monthly ? String(monthIndex(date)) : date);
+  const by = new Map(points.map((p) => [key(p.date), p.value]));
+  const earlier = (date: string, i: number): number | undefined => {
+    if (measure !== "yoy") return monthly ? by.get(String(monthIndex(date) - 12 / n!)) : points[i - 1]?.value;
+    if (monthly) return by.get(String(monthIndex(date) - 12));
+    if (n === 365) { const d = new Date(`${date}T00:00:00Z`); d.setUTCFullYear(d.getUTCFullYear() - 1); return by.get(d.toISOString().slice(0, 10)); }
+    // Weekly and fortnightly: 52 weeks earlier, allowing a few days for holiday shifts.
+    for (const off of [0, -1, 1, -2, 2, -3, 3]) { const v = by.get(shiftDays(date, off - 364)); if (v !== undefined) return v; }
+    return undefined;
+  };
+  return points.flatMap((p, i) => {
+    const prev = earlier(p.date, i);
+    if (prev === undefined || (measure !== "change" && prev === 0)) return [];
+    return [{ date: p.date, value: measure === "change" ? p.value - prev : (p.value / prev - 1) * 100 }];
+  });
 }
 
 export interface Targets { mean: number | null; median: number | null; low: number | null; high: number | null }

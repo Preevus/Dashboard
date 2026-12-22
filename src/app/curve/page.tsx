@@ -77,7 +77,7 @@ export default function YieldCurve() {
             <FlexLayout gap={1} wrap align="end">
               <FormField><FormFieldLabel>Coupon % a year</FormFieldLabel><Input value={coupon} onChange={(e) => setCoupon(val(e))} /></FormField>
               <FormField><FormFieldLabel>Years (0.5 to 30)</FormFieldLabel><Input value={years} onChange={(e) => setYears(val(e))} /></FormField>
-              <Text styleAs="h2">{price ? `Price ${price}` : "Enter a coupon and maturity"}</Text>
+              <Text styleAs="h2">{price ? `Price ${price}` : "Enter a coupon, and a maturity from 0.5 to 30 years in half year steps"}</Text>
             </FlexLayout>
             <Text color="secondary">Semi annual coupons, per 100 face, on a coupon date. Zero rates are bootstrapped from the par curve with straight line interpolation.</Text>
           </Section>
