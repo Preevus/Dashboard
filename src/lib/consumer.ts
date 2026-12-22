@@ -17,6 +17,9 @@ const pulse = (id: string, label: string, group: string, signal: Signal, higherI
 const credit = (id: string, label: string, group: string, signal: Signal, freq: "M" | "Q" | "W" = "Q", higherIsBetter = false): Indicator =>
   ({ id, label, panel: "credit", group, signal, higherIsBetter, freq });
 
+/** The published series are "30 or more" and "60 or more" days past due, so the gap between them is the 30 to 59 day band. */
+const late = (id: string, label: string, needs: string[]): Indicator => ({ ...credit(id, label, "Early stress", "Leading"), transform: "difference", needs });
+
 export const INDICATORS: Indicator[] = [
   pulse("UMCSENT", "Michigan consumer sentiment", "Sentiment", "Leading", true),
   pulse("MICH", "Michigan inflation expectation, next year", "Sentiment", "Leading", false),
@@ -48,6 +51,9 @@ export const INDICATORS: Indicator[] = [
   credit("RCCCBBALDPD60P", "Large bank cards 60+ days past due (balances)", "Early stress", "Coincident"),
   credit("RCCCBBALDPD90P", "Large bank cards 90+ days past due (balances)", "Early stress", "Lagging"),
   credit("RCCCBACTDPD30P", "Large bank cards 30+ days past due (accounts)", "Early stress", "Coincident"),
+  late("CARDS3059A", "Card accounts 30 to 59 days late", ["RCCCBACTDPD30P", "RCCCBACTDPD60P"]),
+  late("CARDS3059B", "Card balances 30 to 59 days late", ["RCCCBBALDPD30P", "RCCCBBALDPD60P"]),
+  late("MORT3059A", "Mortgage accounts 30 to 59 days late", ["RCMFLBACTDPDPCT30P", "RCMFLBACTDPDPCT60P"]),
   credit("RCCCBSHRMIN", "Card accounts paying only the minimum", "Early stress", "Coincident"),
   credit("TDSP", "Household debt service (% of income)", "Debt burden and pricing", "Leading"),
   credit("CDSP", "Consumer debt service (% of income)", "Debt burden and pricing", "Leading"),

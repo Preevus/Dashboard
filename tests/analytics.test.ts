@@ -1,9 +1,11 @@
+import { impliedGrowth } from "@/lib/analytics";
+import { INDICATORS, prepare } from "@/lib/consumer";
 import { describe, expect, it } from "vitest";
 import { priceFromYield, yieldFromPrice } from "@/lib/bond";
 import { applyMeasure } from "@/lib/transform";
 import { compareSeries } from "@/lib/verify";
 import { backtest, dcf, discountFactors, frontier, maxDrawdown, priceOffCurve, regression, riskParity, stats, varCvar, covMatrix, projectCapped } from "@/lib/analytics";
-import { composite, INDICATORS, prepare, scoreIndicator } from "@/lib/consumer";
+import { composite, scoreIndicator } from "@/lib/consumer";
 import { eodhdBars, finimpulseTargets } from "@/lib/transform";
 import { parseRef } from "@/lib/refs-client";
 
@@ -119,5 +121,18 @@ describe("audit regressions", () => {
   });
   it("accepts a gap exactly at the limit", () => {
     expect(compareSeries("a", "b", [{ t: "1", v: 1.02 }], [{ t: "1", v: 1 }], { abs: 0.02 }).status).toBe("verified");
+  });
+});
+
+describe("implied growth and late payment bands", () => {
+  const base = { fcf: 100, growth: 0.05, terminalGrowth: 0.025, rate: 0.09, years: 5, cash: 0, debt: 0, shares: 10 };
+  it("recovers the growth rate that produced a price", () => {
+    expect(impliedGrowth(base, dcf({ ...base, growth: 0.12 }).perShare)).toBeCloseTo(0.12, 6);
+    expect(impliedGrowth(base, 1e9)).toBeNull();
+  });
+  it("takes 30 to 59 days as the gap between the two published bands", () => {
+    const ind = INDICATORS.find((i) => i.id === "CARDS3059A")!;
+    const out = prepare(ind, { RCCCBACTDPD30P: [{ date: "2026-04-01", value: 3 }], RCCCBACTDPD60P: [{ date: "2026-04-01", value: 2 }] });
+    expect(out).toEqual([{ date: "2026-04-01", value: 1 }]);
   });
 });

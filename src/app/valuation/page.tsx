@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Button, FlexLayout, FormField, FormFieldLabel, Input, StackLayout, Text } from "@salt-ds/core";
 import { ErrorBanner, Section, PageHeader } from "@/components/ui";
-import { dcf } from "@/lib/analytics";
+import { dcf, impliedGrowth } from "@/lib/analytics";
 import { proxyFetch } from "@/lib/client-fetch";
 import type { Series } from "@/lib/series";
 
@@ -10,7 +10,7 @@ const val = (e: unknown) => (e as { target: HTMLInputElement }).target.value;
 const M = 1e6;
 const FIELDS = [
   ["fcf", "Free cash flow (millions)"], ["growth", "Growth % a year"], ["years", "Forecast years"], ["terminalGrowth", "Terminal growth %"], ["rate", "Discount rate %"],
-  ["cash", "Cash (millions)"], ["debt", "Debt (millions)"], ["shares", "Shares (millions)"],
+  ["cash", "Cash and securities (millions)"], ["debt", "Debt (millions)"], ["shares", "Shares (millions)"], ["price", "Market price per share"],
 ] as const;
 type Key = (typeof FIELDS)[number][0];
 
@@ -21,7 +21,7 @@ async function latest(ticker: string, taxonomy: string, tag: string, freq: "A" |
 
 export default function Valuation() {
   const [ticker, setTicker] = useState("AAPL");
-  const [f, setF] = useState<Record<Key, string>>({ fcf: "", growth: "5", years: "5", terminalGrowth: "2.5", rate: "9", cash: "", debt: "", shares: "" });
+  const [f, setF] = useState<Record<Key, string>>({ fcf: "", growth: "5", years: "5", terminalGrowth: "2.5", rate: "9", cash: "", debt: "", shares: "", price: "" });
   const [notes, setNotes] = useState<string[]>([]);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -29,7 +29,7 @@ export default function Valuation() {
 
   async function prefill() {
     setBusy(true); setErr(null); setNotes([]);
-    setF((x) => ({ ...x, fcf: "", cash: "", debt: "", shares: "" }));
+    setF((x) => ({ ...x, fcf: "", cash: "", debt: "", shares: "", price: "" }));
     const t = ticker.trim().toUpperCase();
     const out: string[] = [];
     const attempt = async (label: string, fn: () => Promise<void>) => {
@@ -41,18 +41,37 @@ export default function Valuation() {
       if (cfo.date !== capex.date) throw new Error(`Operating cash flow (${cfo.date}) and capital spending (${capex.date}) are for different years.`);
       put("fcf", cfo.value - capex.value); out.push(`Free cash flow is operating cash flow less capital spending for the year to ${cfo.date}.`);
     });
-    await attempt("Cash", async () => { const p = await latest(t, "us-gaap", "CashAndCashEquivalentsAtCarryingValue", "Q"); put("cash", p.value); out.push(`Cash as at ${p.date}. Marketable securities are not included.`); });
+    await attempt("Cash", async () => {
+      const p = await latest(t, "us-gaap", "CashAndCashEquivalentsAtCarryingValue", "Q");
+      let total = p.value;
+      const added: string[] = [];
+      // Not every company holds these. Only figures from the same balance sheet date are added.
+      for (const [tag, name] of [["MarketableSecuritiesCurrent", "short term securities"], ["MarketableSecuritiesNoncurrent", "long term securities"]]) {
+        const m = await latest(t, "us-gaap", tag, "Q").catch(() => null);
+        if (m && m.date === p.date) { total += m.value; added.push(name); }
+      }
+      put("cash", total);
+      out.push(`Cash${added.length ? ` plus ${added.join(" and ")}` : ""} as at ${p.date}.${added.length ? "" : " No marketable securities were found for that date."}`);
+    });
+    await attempt("Market price", async () => {
+      const r = await fetch(`/api/yf?symbol=${encodeURIComponent(t)}`);
+      const price = r.ok ? ((await r.json()) as { targets?: { current?: number } }).targets?.current : undefined;
+      if (!price) throw new Error("yfinance did not return a price.");
+      setF((x) => ({ ...x, price: price.toFixed(2) })); out.push("Market price is from yfinance, an unofficial source, and may be delayed.");
+    });
     await attempt("Debt", async () => { const p = await latest(t, "us-gaap", "LongTermDebt", "Q"); put("debt", p.value); out.push(`Long term debt as at ${p.date}. Short term borrowings are not included.`); });
     await attempt("Shares", async () => { const p = await latest(t, "dei", "EntityCommonStockSharesOutstanding", "Q"); put("shares", p.value); out.push(`Shares as reported at ${p.date}. Check companies with several share classes.`); });
     setNotes(out); setLoaded(t); setBusy(false);
   }
 
+  let implied: number | null = null, market: number | null = null;
   let result: ReturnType<typeof dcf> | null = null, grid: { r: number; row: { g: number; v: number | null }[] }[] = [], problem: string | null = null;
   const n = (k: Key) => (f[k].trim() === "" ? NaN : Number(f[k]));
   if (f.fcf && f.shares) {
     const base = { fcf: n("fcf"), growth: n("growth") / 100, terminalGrowth: n("terminalGrowth") / 100, rate: n("rate") / 100, years: n("years"), cash: n("cash"), debt: n("debt"), shares: n("shares") };
     try {
       result = dcf(base);
+      if (n("price") > 0) { market = n("price"); implied = impliedGrowth(base, market); }
       grid = [-0.01, 0, 0.01].map((dr) => ({ r: base.rate + dr, row: [-0.01, 0, 0.01].map((dg) => {
         const g = base.terminalGrowth + dg;
         try { return { g, v: dcf({ ...base, rate: base.rate + dr, terminalGrowth: g }).perShare }; } catch { return { g, v: null }; }
@@ -66,7 +85,7 @@ export default function Valuation() {
         Starting figures come from SEC filings. Every input is editable. The result depends heavily on your growth and discount rate assumptions, and is not advice.
       </PageHeader>
       <FlexLayout gap={1} align="end">
-        <FormField><FormFieldLabel>US ticker</FormFieldLabel><Input value={ticker} onChange={(e) => setTicker(val(e))} /></FormField>
+        <FormField><FormFieldLabel>US ticker</FormFieldLabel><Input value={ticker} onChange={(e) => setTicker(val(e))} inputProps={{ onKeyDown: (e) => { if (e.key === "Enter" && !busy && ticker.trim()) prefill(); } }} /></FormField>
         <Button sentiment="accented" onClick={prefill} disabled={busy || !ticker.trim()}>{busy ? "Reading filings" : "Load from SEC"}</Button>
       </FlexLayout>
       {notes.map((x) => <Text key={x} color="secondary">{x}</Text>)}
@@ -78,6 +97,12 @@ export default function Valuation() {
       <ErrorBanner message={err ?? problem} />
       {result && (
         <Section title={`Value per share ${result.perShare.toFixed(2)}`}>
+          {market !== null && (
+            <Text>
+              <strong>Market price {market.toFixed(2)}.</strong> With your inputs the model is {Math.abs((result.perShare / market - 1) * 100).toFixed(0)}% {result.perShare < market ? "below" : "above"} it.
+              {implied === null ? " No growth rate between -50% and 100% a year matches the price." : ` The price matches ${(implied * 100).toFixed(1)}% free cash flow growth a year for ${f.years} years, with the same discount and terminal rates. You entered ${f.growth}%.`}
+            </Text>
+          )}
           <Text>Forecast cash flows {result.pvFlows.toFixed(0)}m, terminal value {result.pvTerminal.toFixed(0)}m, equity {result.equity.toFixed(0)}m (present values).</Text>
           <div className="table-wrap" tabIndex={0}><table className="data-table">
             <thead><tr><th>Discount rate / terminal growth</th>{grid[1].row.map((c) => <th key={c.g} className="num">{(c.g * 100).toFixed(1)}%</th>)}</tr></thead>

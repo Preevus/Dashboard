@@ -156,3 +156,13 @@ export function dcf(i: DcfInput): { pvFlows: number; pvTerminal: number; equity:
   const eq = pvFlows + pvTerminal + i.cash - i.debt;
   return { pvFlows, pvTerminal, equity: eq, perShare: eq / i.shares };
 }
+
+/** The yearly free cash flow growth at which the model's value per share equals the price. Null if outside -50% to 100%. */
+export function impliedGrowth(i: DcfInput, price: number): number | null {
+  if (!(price > 0) || !(i.fcf > 0)) return null;
+  let lo = -0.5, hi = 1;
+  const at = (growth: number) => dcf({ ...i, growth }).perShare;
+  if (price < at(lo) || price > at(hi)) return null;
+  for (let k = 0; k < 60; k++) { const mid = (lo + hi) / 2; if (at(mid) < price) lo = mid; else hi = mid; }
+  return (lo + hi) / 2;
+}
