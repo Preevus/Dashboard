@@ -39,10 +39,11 @@ export function AustraliaSection() {
 
   return (
     <>
-      <h2 className="group-title">Australia</h2>
-      <Text color="secondary">The same 0 to 100 method on RBA statistical tables, mostly quarterly. No key needed. Arrears rates are published by APRA and are not included.</Text>
-      <div><Button sentiment="accented" onClick={load} disabled={busy}>{busy ? "Loading RBA tables" : "Calculate Australian score"}</Button></div>
-      <ErrorBanner message={failed.length ? `Some data did not load, so the score leaves those measures out. ${failed.join("; ")}` : null} />
+      <Section title="Australia">
+        <Text color="secondary">The same 0 to 100 method on RBA statistical tables, mostly quarterly. No key needed. Arrears rates are published by APRA and are not included.</Text>
+        <div><Button sentiment="accented" onClick={load} disabled={busy}>{busy ? "Loading RBA tables" : "Calculate Australian score"}</Button></div>
+        <ErrorBanner message={failed.length ? `Some data did not load, so the score leaves those measures out. ${failed.join("; ")}` : null} />
+      </Section>
       {c.credit != null && (
         <>
           <div className="tiles">

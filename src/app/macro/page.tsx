@@ -63,6 +63,7 @@ export default function Macro() {
   const [q, setQ] = useState("");
   const [id, setId] = useState("");
   const [hits, setHits] = useState<Hit[] | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(true);
 
   async function load(ref: string) {
     setBusy(true); setErr(null);
@@ -70,8 +71,8 @@ export default function Macro() {
       const r = await fetch(`/api/verify?${new URLSearchParams({ ref })}`, { headers: keys.fred ? { "x-provider-key": keys.fred } : {} });
       const body = (await r.json()) as { series?: Series; secondary?: Series | null; check?: Check; message?: string };
       if (!r.ok || !body.series || !body.check) throw new ProxyError(body.message ?? `HTTP ${r.status}`, r.status, body);
-      setS(body.series); setB(body.secondary ?? null); setCheck(body.check);
-    } catch (e) { setS(null); setB(null); setCheck(null); setErr((e as Error).message); }
+      setS(body.series); setB(body.secondary ?? null); setCheck(body.check); setPickerOpen(false);
+    } catch (e) { setS(null); setB(null); setCheck(null); setPickerOpen(true); setErr((e as Error).message); }
     setBusy(false);
   }
 
@@ -103,13 +104,20 @@ export default function Macro() {
     <StackLayout gap={3}>
       <PageHeader title="Macro" />
       <Section title="Choose a series">
-        <div className="picker">
-          {GROUPS.map((g) => (
-            <div className="picker-group" key={g.title} style={{ "--group": g.colour } as React.CSSProperties}>
-              <h3>{g.title}</h3>
-              {g.items.map((p) => <Button key={p.ref} appearance="bordered" aria-pressed={s?.ref === p.ref} disabled={busy} onClick={() => load(p.ref)}>{p.label}</Button>)}
-            </div>
-          ))}
+        {s && (
+          <div>
+            <Button appearance="bordered" aria-expanded={pickerOpen} aria-controls="series-picker" onClick={() => setPickerOpen((o) => !o)}>{pickerOpen ? "Hide the list" : "Choose another series"}</Button>
+          </div>
+        )}
+        <div id="series-picker" hidden={!!s && !pickerOpen}>
+          <div className="picker">
+            {GROUPS.map((g) => (
+              <div className="picker-group" key={g.title} style={{ "--group": g.colour } as React.CSSProperties}>
+                <h3>{g.title}</h3>
+                {g.items.map((p) => <Button key={p.ref} appearance="bordered" aria-pressed={s?.ref === p.ref} disabled={busy} onClick={() => load(p.ref)}>{p.label}</Button>)}
+              </div>
+            ))}
+          </div>
         </div>
       </Section>
       <ErrorBanner message={err} />

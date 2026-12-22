@@ -103,12 +103,12 @@ export default function PortfolioLab() {
       {model && charts && set && (
         <>
           <Section title={`Risk and return, ${set.p.matrix.data.length} daily observations from ${fmtDate(set.p.matrix.dates[0])} to ${fmtDate(set.p.matrix.dates.at(-1) ?? "")}`}>
-            <div className="table-wrap" tabIndex={0}><table className="data-table">
+            <div className="table-wrap" tabIndex={0}><table className="data-table stack">
               <thead><tr><th>Portfolio</th>{model.syms.map((s) => <th key={s} className="num">{s}</th>)}<th className="num">Return</th><th className="num">Volatility</th><th className="num">Sharpe</th><th className="num">Max drawdown</th><th className="num">1 day VaR 95</th><th className="num">1 day CVaR 95</th></tr></thead>
               <tbody>{model.books.map((b) => (
-                <tr key={b.name}><th>{b.name}</th>{b.w.map((w, i) => <td key={i} className="num">{pct(w)}</td>)}
-                  <td className="num">{pct(b.s.annualReturn)}</td><td className="num">{pct(b.s.annualVol)}</td><td className="num">{b.s.sharpe?.toFixed(2)}</td>
-                  <td className="num">{pct(b.s.maxDrawdown)}</td><td className="num">{pct(b.s.var95)}</td><td className="num">{pct(b.s.cvar95)}</td></tr>
+                <tr key={b.name}><th>{b.name}</th>{b.w.map((w, i) => <td key={i} data-label={model.syms[i]} className="num">{pct(w)}</td>)}
+                  <td data-label="Return" className="num">{pct(b.s.annualReturn)}</td><td data-label="Volatility" className="num">{pct(b.s.annualVol)}</td><td data-label="Sharpe" className="num">{b.s.sharpe?.toFixed(2)}</td>
+                  <td data-label="Max drawdown" className="num">{pct(b.s.maxDrawdown)}</td><td data-label="1 day VaR 95" className="num">{pct(b.s.var95)}</td><td data-label="1 day CVaR 95" className="num">{pct(b.s.cvar95)}</td></tr>
               ))}</tbody>
             </table></div>
             <Text color="secondary">Return and volatility are annualised. Sharpe uses a zero risk free rate. Risk parity ignores the max weight{model.books.some((b) => b.name === "Risk parity") ? "." : ", and is left out here because one price never moves."}</Text>

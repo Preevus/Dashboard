@@ -58,10 +58,9 @@ body { margin: 0; color: var(--fin-ink); font-family: var(--salt-text-fontFamily
 /* Cards */
 .page .saltCard { background: var(--fin-card); border: 1px solid var(--fin-line); border-radius: 10px; box-shadow: 0 2px 8px rgb(10 26 51 / 0.10); min-width: 0; }
 .section-title { margin: -4px 0 0; padding-bottom: 8px; border-bottom: 3px solid var(--fin-blue); font-size: 17px; font-weight: 700; color: var(--fin-navy); }
-.group-title { margin: 8px 0 0; font-size: 20px; font-weight: 700; color: var(--fin-navy); }
 
 .page .saltText-secondary, .page .saltText.saltFormFieldLabel { color: var(--fin-ink-2); }
-.section-title, .group-title { color: var(--fin-navy); }
+.section-title { color: var(--fin-navy); }
 
 /* Buttons: solid blue for actions, outlined blue for choices, solid navy for the selected choice. */
 .page .saltButton { height: auto; min-height: var(--salt-size-base); white-space: normal; flex-shrink: 0; border-radius: 6px; text-transform: none; letter-spacing: 0; font-weight: 600; }
@@ -107,6 +106,8 @@ body { margin: 0; color: var(--fin-ink); font-family: var(--salt-text-fontFamily
   .data-table.stack tr { border: 1px solid var(--fin-line); border-radius: 8px; margin-bottom: 8px; padding: 4px 0; }
   .data-table.stack td { border: 0; padding: 3px 12px; text-align: left !important; }
   .data-table.stack td:empty { display: none; }
+  .table-wrap .data-table.stack tbody th { display: block; position: static; background: var(--fin-navy); color: #fff; border: 0; border-radius: 6px 6px 0 0; }
+  .table-wrap .data-table.stack tbody tr:nth-child(even) th { background: var(--fin-navy); }
   .data-table.stack td[data-label]::before { content: attr(data-label) ": "; font-weight: 700; }
 }
 

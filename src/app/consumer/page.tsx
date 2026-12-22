@@ -46,11 +46,12 @@ export default function ConsumerHealth() {
   return (
     <StackLayout gap={3}>
       <PageHeader title="Consumer health" />
-      <h2 className="group-title">United States</h2>
-      <Text color="secondary">Two scores from 0 to 100 built by this dashboard from FRED data: a monthly fast pulse and a mostly quarterly credit panel. 50 is each measure&apos;s average over the 10 years to that date (less where the series is shorter), and higher is healthier. It is our own model and is not an official index.</Text>
-      <div><Button sentiment="accented" onClick={load} disabled={busy}>{busy ? "Loading FRED series" : "Calculate score"}</Button></div>
-      <ErrorBanner message={err} />
-      {failed.length > 0 && <ErrorBanner message={`Some data did not load, so the scores leave those measures out. ${failed.join("; ")}`} />}
+      <Section title="United States">
+        <Text color="secondary">Two scores from 0 to 100 built by this dashboard from FRED data: a monthly fast pulse and a mostly quarterly credit panel. 50 is each measure&apos;s average over the 10 years to that date (less where the series is shorter), and higher is healthier. It is our own model and is not an official index.</Text>
+        <div><Button sentiment="accented" onClick={load} disabled={busy}>{busy ? "Loading FRED series" : "Calculate score"}</Button></div>
+        <ErrorBanner message={err} />
+        {failed.length > 0 && <ErrorBanner message={`Some data did not load, so the scores leave those measures out. ${failed.join("; ")}`} />}
+      </Section>
       {scored.length > 0 && (
         <>
           <div className="tiles">
