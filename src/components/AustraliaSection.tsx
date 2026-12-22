@@ -51,7 +51,7 @@ export function AustraliaSection() {
           </div>
           <Section title="Australian measures">
             <MeasureTable scored={scored} onPick={setPick} />
-            <Text color="secondary">Source: Reserve Bank of Australia statistical tables, CC BY 4.0. Several series originate with the ABS and APRA.</Text>
+            <Text color="secondary">Dates are the last day of each period, while the US table uses the first day. Source: Reserve Bank of Australia statistical tables, CC BY 4.0. Several series originate with the ABS and APRA.</Text>
           </Section>
           {chosen && chart && <Section title={`Score history: ${chosen.ind.label}`}><EChart option={chart} /></Section>}
         </>

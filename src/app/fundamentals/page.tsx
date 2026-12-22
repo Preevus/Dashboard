@@ -15,9 +15,17 @@ const FIELDS: [string, string][] = [
 const serviceOn = process.env.NEXT_PUBLIC_SERVICE_ENABLED === "1";
 type TargetRow = { source: string; t: Targets | null; note?: string };
 
+/** Alpha Vantage answers with a sales message both for paid endpoints and for a used up daily limit. */
+const avProblem = (j: Record<string, string>) => {
+  const raw = j.Note || j.Information;
+  if (!raw) return "No overview returned for that symbol.";
+  return /premium|rate limit|requests per day/i.test(raw) ? "Alpha Vantage declined this request. It needs a paid plan, or today's free limit is used up." : raw;
+};
+
 export default function Fundamentals() {
   const [targets, setTargets] = useState<TargetRow[]>([]);
   const { keys } = useVault();
+  const [loadingTargets, setLoadingTargets] = useState(false);
   const [symbol, setSymbol] = useState("IBM");
   const [data, setData] = useState<Record<string, string> | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -26,20 +34,21 @@ export default function Fundamentals() {
     setErr(null);
     try {
       const j = await proxyFetch<Record<string, string>>("alphavantage", { path: "/query", function: "OVERVIEW", symbol: symbol.trim().toUpperCase() }, keys.alphavantage);
-      if (!j.Symbol) throw new Error(j.Note || j.Information || "No overview returned for that symbol.");
+      if (!j.Symbol) throw new Error(avProblem(j));
       setData(j);
     } catch (e) { setData(null); setErr((e as Error).message); }
   }
 
   async function loadTargets() {
     setTargets([]);
+    setLoadingTargets(true);
     const sym = symbol.trim().toUpperCase();
     const jobs: [string, (() => Promise<Targets | null>) | null, string][] = [
       ["yfinance", serviceOn ? async () => (await serviceFetch<{ targets: Targets | null }>("targets", { symbol: sym })).targets : null, "Needs the Python service, which is not deployed."],
       ["FinImpulse", keys.finimpulse ? () => guarded("finimpulse", async () => finimpulseTargets(await proxyPost("finimpulse", "/v1/summary", { symbol: sym }, keys.finimpulse))) : null, "Needs your FinImpulse key in the Vault."],
       ["Alpha Vantage (mean only)", keys.alphavantage ? () => guarded("alphavantage", async () => {
         const j = await proxyFetch<Record<string, string>>("alphavantage", { path: "/query", function: "OVERVIEW", symbol: sym }, keys.alphavantage);
-        if (!j.Symbol) throw new Error(j.Note || j.Information || "No overview returned for that symbol.");
+        if (!j.Symbol) throw new Error(avProblem(j));
         const mean = Number(j.AnalystTargetPrice);
         return mean > 0 ? { mean, median: null, low: null, high: null } : null;
       }) : null, "Needs your Alpha Vantage key in the Vault."],
@@ -49,6 +58,7 @@ export default function Fundamentals() {
       try { const t = await run(); return { source, t, note: t ? undefined : "No target returned." }; }
       catch (e) { return { source, t: null, note: (e as Error).message }; }
     })));
+    setLoadingTargets(false);
   }
 
   return (
@@ -57,9 +67,10 @@ export default function Fundamentals() {
       <FlexLayout gap={1} align="end">
         <FormField><FormFieldLabel>Symbol</FormFieldLabel><Input value={symbol} onChange={(e) => setSymbol((e.target as HTMLInputElement).value)} /></FormField>
         <Button sentiment="accented" onClick={load}>Load overview</Button>
-        <Button onClick={loadTargets}>Load price targets</Button>
+        <Button onClick={loadTargets} disabled={loadingTargets}>Load price targets</Button>
       </FlexLayout>
       <ErrorBanner message={err} />
+      {loadingTargets && <Text role="status">Loading price targets</Text>}
       {targets.length > 0 && (
         <Section title="Analyst price targets">
           <table className="data-table">

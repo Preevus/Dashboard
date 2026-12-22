@@ -9,3 +9,5 @@ body { background: var(--salt-container-primary-background); color: var(--salt-c
 .big { font-size: 28px; line-height: 1.6; font-weight: 600; font-variant-numeric: tabular-nums; }
 .topnav { row-gap: var(--salt-spacing-200); flex-wrap: wrap; display: flex; align-items: center; gap: var(--salt-spacing-100); padding: var(--salt-spacing-100) var(--salt-spacing-300); border-bottom: var(--salt-size-border) var(--salt-container-primary-borderStyle) var(--salt-separable-primary-borderColor); background: var(--salt-container-secondary-background); }
 .saltButton { white-space: nowrap; flex-shrink: 0; }
+/* The current page marker sits under its own item, so on a wrapped row it cannot read as the underline of the row above. */
+.topnav .saltNavigationItem-wrapper.saltNavigationItem-horizontal::after { top: auto; bottom: var(--salt-spacing-50); }

@@ -37,8 +37,8 @@ export const PAIRS: Pair[] = [
     note: "Bank of England spot USD per GBP against the Federal Reserve H.10 rate (via FRED). Fixing times differ, so 0.5% is allowed.",
   },
   {
-    a: "ecb:HICP/M.U2.N.000000.4D0.INX", b: "fred:CP0000EZ19M086NEST", tol: { abs: 0.2 }, yoy: true,
-    note: "Euro area HICP from the ECB Data Portal against Eurostat HICP (via FRED), compared as year on year %. Index bases differ and the country set changed over time, so 0.2 percentage points is allowed.",
+    a: "ecb:HICP/M.U2.N.000000.4D0.INX", b: "fred:CP0000EZCCM086NEST", tol: { abs: 0.2 }, yoy: true,
+    note: "Euro area HICP from the ECB Data Portal against Eurostat HICP for the changing euro area membership (via FRED), compared as year on year %. Index bases differ and the country set changed over time, so 0.2 percentage points is allowed.",
   },
 ];
 

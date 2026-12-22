@@ -124,7 +124,7 @@ describe("EODHD, OpenFIGI and refs", () => {
   it("pairs the new series with independent checks", () => {
     expect(findPair("ust:nominal/10_yr")?.other).toBe("fred:DGS10");
     expect(findPair("boe:XUDLUSS")?.other).toBe("fred:DEXUSUK");
-    expect(findPair("fred:CP0000EZ19M086NEST")?.other).toBe("ecb:HICP/M.U2.N.000000.4D0.INX");
+    expect(findPair("fred:CP0000EZCCM086NEST")?.other).toBe("ecb:HICP/M.U2.N.000000.4D0.INX");
   });
   it("guards the EODHD free allowance", () => expect(canSpend("eodhd", { get: () => "18", set: () => {} }).ok).toBe(false));
 });
