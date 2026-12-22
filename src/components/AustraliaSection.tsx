@@ -40,7 +40,7 @@ export function AustraliaSection() {
   return (
     <>
       <Section title="Australia">
-        <Text color="secondary">The same 0 to 100 method on RBA statistical tables, mostly quarterly. No key needed. Arrears rates are published by APRA and are not included.</Text>
+        <Text color="secondary">The same 0 to 100 method on RBA statistical tables, mostly quarterly. Consumer sentiment is the Westpac-Melbourne Institute index, as published by the RBA. No key needed. Arrears rates are published by APRA and are not included.</Text>
         <div><Button sentiment="accented" onClick={load} disabled={busy}>{busy ? "Loading RBA tables" : "Calculate Australian score"}</Button></div>
         <ErrorBanner message={failed.length ? `Some data did not load, so the score leaves those measures out. ${failed.join("; ")}` : null} />
       </Section>
@@ -52,7 +52,7 @@ export function AustraliaSection() {
           </div>
           <Section title="Australian measures">
             <MeasureTable scored={scored} onPick={setPick} />
-            <Text color="secondary">Dates are the last day of each period, while the US table uses the first day. Source: Reserve Bank of Australia statistical tables, CC BY 4.0. Several series originate with the ABS and APRA.</Text>
+            <Text color="secondary">Dates are the last day of each period, while the US table uses the first day. Source: Reserve Bank of Australia statistical tables, CC BY 4.0. Several series originate with others, including the ABS, APRA, Westpac and the Melbourne Institute, whose own terms apply.</Text>
           </Section>
           {chosen && chart && <Section title={`Score history: ${chosen.ind.label}`}><EChart option={chart} /></Section>}
         </>

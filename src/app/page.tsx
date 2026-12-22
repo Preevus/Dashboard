@@ -8,12 +8,12 @@ import { fmtDate } from "@/lib/format";
 import type { Series } from "@/lib/series";
 
 const TILES = [
-  { label: "RBA cash rate", provider: "rba", ref: "rba:F1/FIRMMCRTD", unit: "%", colour: "#0050c8" },
-  { label: "US Treasury 2 year", provider: "ust", ref: "ust:nominal/2_yr", unit: "%", colour: "#7b2cbf" },
-  { label: "US Treasury 10 year", provider: "ust", ref: "ust:nominal/10_yr", unit: "%", colour: "#7b2cbf" },
-  { label: "Bank of England Bank Rate", provider: "boe", ref: "boe:IUDBEDR", unit: "%", colour: "#b4232a" },
-  { label: "AUD/USD", provider: "rba", ref: "rba:F11.1/FXRUSD", unit: "", colour: "#04703f" },
-  { label: "GBP/USD", provider: "boe", ref: "boe:XUDLUSS", unit: "", colour: "#b83c08" },
+  { label: "RBA cash rate", provider: "rba", ref: "rba:F1/FIRMMCRTD", move: "rate", unit: "%", colour: "#0050c8" },
+  { label: "US Treasury 2 year", provider: "ust", ref: "ust:nominal/2_yr", move: "yield", unit: "%", colour: "#7b2cbf" },
+  { label: "US Treasury 10 year", provider: "ust", ref: "ust:nominal/10_yr", move: "yield", unit: "%", colour: "#7b2cbf" },
+  { label: "Bank of England Bank Rate", provider: "boe", ref: "boe:IUDBEDR", move: "rate", unit: "%", colour: "#b4232a" },
+  { label: "AUD/USD", provider: "rba", ref: "rba:F11.1/FXRUSD", move: "fx", unit: "", colour: "#04703f" },
+  { label: "GBP/USD", provider: "boe", ref: "boe:XUDLUSS", move: "fx", unit: "", colour: "#b83c08" },
 ];
 
 /** A small line of the recent values, enough to see the direction at a glance. */
@@ -42,7 +42,8 @@ function Tile({ t }: { t: (typeof TILES)[number] }) {
       {last ? (
         <>
           <div className="big">{last.value}{t.unit}</div>
-          {diff !== null && <span className={`delta ${diff > 0 ? "up" : diff < 0 ? "down" : ""}`}>{diff > 0 ? "▲ +" : diff < 0 ? "▼ " : "No change "}{diff !== 0 ? diff : ""}</span>}
+          {diff !== null && <span className={`delta ${diff === 0 ? "" : (diff > 0) === (t.move === "fx") ? "up" : "down"}`}>{diff > 0 ? "▲ +" : diff < 0 ? "▼ " : "No change "}{diff !== 0 ? diff : ""}</span>}
+          {t.move === "yield" && diff !== null && diff !== 0 && <div className="muted">Yield {diff > 0 ? "up" : "down"}, so existing bond prices {diff > 0 ? "down" : "up"}</div>}
           <Spark values={s!.points.slice(-60).map((p) => p.value)} colour={t.colour} />
           <div className="muted">As at {fmtDate(last.date)}</div>
         </>

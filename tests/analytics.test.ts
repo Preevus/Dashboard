@@ -4,7 +4,6 @@ import { applyMeasure } from "@/lib/transform";
 import { compareSeries } from "@/lib/verify";
 import { backtest, dcf, discountFactors, frontier, maxDrawdown, priceOffCurve, regression, riskParity, stats, varCvar, covMatrix, projectCapped } from "@/lib/analytics";
 import { composite, INDICATORS, prepare, scoreIndicator } from "@/lib/consumer";
-import { taylorRule } from "@/lib/taylor";
 import { eodhdBars, finimpulseTargets } from "@/lib/transform";
 import { parseRef } from "@/lib/refs-client";
 
@@ -86,17 +85,6 @@ describe("consumer score", () => {
   it("builds the revolving credit gap from two series", () => {
     const data = { REVOLSL: months(13, (i) => (i === 12 ? 110 : 100)), DSPIC96: months(13, (i) => (i === 12 ? 102 : 100)) };
     expect(prepare(by("REVGAP"), data).at(-1)!.value).toBeCloseTo(8);
-  });
-});
-
-describe("Taylor rule", () => {
-  it("applies the formula to quarters with published GDP only", () => {
-    const price = Array.from({ length: 24 }, (_, i) => ({ date: `${2025 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}-01`, value: i < 12 ? 100 : 103 }));
-    const rows = taylorRule([{ date: "2026-01-01", value: 101 }], [{ date: "2026-01-01", value: 100 }, { date: "2030-01-01", value: 120 }], price, [{ date: "2026-02-01", value: 4 }]);
-    expect(rows).toHaveLength(1);
-    expect(rows[0].gap).toBeCloseTo(1);
-    expect(rows[0].rule).toBeCloseTo(2 + 3 + 0.5 + 0.5);
-    expect(rows[0].actual).toBe(4);
   });
 });
 

@@ -7,7 +7,6 @@ import { useVault } from "@/components/Providers";
 import { ErrorBanner, Section, PageHeader } from "@/components/ui";
 import { AustraliaSection } from "@/components/AustraliaSection";
 import { MeasureTable, tone, word } from "@/components/MeasureTable";
-import { TaylorSection } from "@/components/TaylorSection";
 import { composite, fredIds, HISTORY_START, INDICATORS, prepare, scoreIndicator, type Obs, type Scored } from "@/lib/consumer";
 import { fredObservations } from "@/lib/fred-client";
 
@@ -57,17 +56,16 @@ export default function ConsumerHealth() {
           <div className="tiles">
             {c.pulse != null && <Card className={`tile ${tone(c.pulse)}`}><Text color="secondary">Fast pulse (monthly)</Text><div className="big">{c.pulse.toFixed(0)}</div><Text>{word(c.pulse)}</Text></Card>}
             {c.credit != null && <Card className={`tile ${tone(c.credit)}`}><Text color="secondary">Credit panel</Text><div className="big">{c.credit.toFixed(0)}</div><Text>{word(c.credit)}</Text></Card>}
-            {c.groups.map((g) => <Card key={g.group} className={`tile ${tone(g.score)}`}><Text color="secondary">{g.group}</Text><div className="big">{g.score.toFixed(0)}</div><Text>{word(g.score)}</Text></Card>)}
+            {[...c.pulseGroups, ...c.groups].map((g) => <Card key={g.group} className={`tile ${tone(g.score)}`}><Text color="secondary">{g.group}</Text><div className="big">{g.score.toFixed(0)}</div><Text>{word(g.score)}</Text></Card>)}
           </div>
           <Section title="Measures">
             <MeasureTable scored={scored} onPick={setPick} />
-            <Text color="secondary">Source: FRED, Federal Reserve Bank of St. Louis. Large bank card measures are from the Federal Reserve Bank of Philadelphia and are published with a longer lag. Quarterly dates show the start of the quarter. Revolving credit and income growth gap is in percentage points.</Text>
+            <Text color="secondary">Source: FRED, Federal Reserve Bank of St. Louis. Large bank card measures are from the Federal Reserve Bank of Philadelphia and are published with a longer lag. Quarterly dates show the start of the quarter. Measures described as one growth rate less another are in percentage points. Each group counts equally in its score.</Text>
           </Section>
           {chosen && chart && <Section title={`Score history: ${chosen.ind.label}`}><EChart option={chart} /></Section>}
         </>
       )}
       <AustraliaSection />
-      <TaylorSection />
     </StackLayout>
   );
 }

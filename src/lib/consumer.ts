@@ -9,26 +9,41 @@ export type Obs = { date: string; value: number };
 export type Signal = "Leading" | "Coincident" | "Lagging";
 export interface Indicator {
   id: string; label: string; panel: "pulse" | "credit" | "au"; group: string; signal: Signal; higherIsBetter: boolean; freq: "M" | "Q" | "W";
-  transform?: "yoy" | "monthlyAverage" | "growthGap" | "sharePercent"; needs?: string[];
+  transform?: "yoy" | "monthlyAverage" | "monthlyYoy" | "growthGap" | "difference" | "sharePercent"; needs?: string[];
 }
 
-const pulse = (id: string, label: string, signal: Signal, higherIsBetter: boolean, extra: Partial<Indicator> = {}): Indicator =>
-  ({ id, label, panel: "pulse", group: "Fast pulse", signal, higherIsBetter, freq: "M", ...extra });
-const credit = (id: string, label: string, group: string, signal: Signal, freq: "M" | "Q" | "W" = "Q"): Indicator =>
-  ({ id, label, panel: "credit", group, signal, higherIsBetter: false, freq });
+const pulse = (id: string, label: string, group: string, signal: Signal, higherIsBetter: boolean, extra: Partial<Indicator> = {}): Indicator =>
+  ({ id, label, panel: "pulse", group, signal, higherIsBetter, freq: "M", ...extra });
+const credit = (id: string, label: string, group: string, signal: Signal, freq: "M" | "Q" | "W" = "Q", higherIsBetter = false): Indicator =>
+  ({ id, label, panel: "credit", group, signal, higherIsBetter, freq });
 
 export const INDICATORS: Indicator[] = [
-  pulse("PSAVERT", "Personal saving rate (% of disposable income)", "Leading", true),
-  pulse("DSPIC96", "Real disposable income, year on year", "Leading", true, { transform: "yoy" }),
-  pulse("REVGAP", "Revolving credit growth less real income growth", "Leading", false, { transform: "growthGap", needs: ["REVOLSL", "DSPIC96"] }),
-  pulse("UMCSENT", "Michigan consumer sentiment", "Leading", true),
-  pulse("UNRATE", "Unemployment rate", "Coincident", false),
-  pulse("SAHMREALTIME", "Real time Sahm rule indicator", "Coincident", false),
-  pulse("NFCICREDIT", "Chicago Fed credit subindex, monthly average", "Leading", false, { freq: "W", transform: "monthlyAverage" }),
+  pulse("UMCSENT", "Michigan consumer sentiment", "Sentiment", "Leading", true),
+  pulse("MICH", "Michigan inflation expectation, next year", "Sentiment", "Leading", false),
+  pulse("UNRATE", "Unemployment rate", "Jobs", "Coincident", false),
+  pulse("U6RATE", "Underemployment rate (U-6)", "Jobs", "Coincident", false),
+  pulse("SAHMREALTIME", "Real time Sahm rule indicator", "Jobs", "Coincident", false),
+  pulse("PAYEMS", "Payroll jobs, year on year", "Jobs", "Coincident", true, { transform: "yoy" }),
+  pulse("ICSA", "New jobless claims, monthly average", "Jobs", "Leading", false, { freq: "W", transform: "monthlyAverage" }),
+  pulse("JTSQUR", "Quits rate", "Jobs", "Leading", true),
+  pulse("JTSJOL", "Job openings", "Jobs", "Leading", true),
+  pulse("PSAVERT", "Personal saving rate (% of disposable income)", "Income and spending", "Leading", true),
+  pulse("DSPIC96", "Real disposable income, year on year", "Income and spending", "Leading", true, { transform: "yoy" }),
+  pulse("REALWAGE", "Hourly earnings growth less inflation", "Income and spending", "Coincident", true, { transform: "growthGap", needs: ["CES0500000003", "CPIAUCSL"] }),
+  pulse("PCEC96", "Real consumer spending, year on year", "Income and spending", "Coincident", true, { transform: "yoy" }),
+  pulse("RRSFS", "Real retail sales, year on year", "Income and spending", "Coincident", true, { transform: "yoy" }),
+  pulse("CPIAUCSL", "Consumer price inflation, year on year", "Costs and borrowing", "Coincident", false, { transform: "yoy" }),
+  pulse("GASREGW", "Petrol price, year on year", "Costs and borrowing", "Leading", false, { freq: "W", transform: "monthlyYoy" }),
+  pulse("MORTGAGE30US", "30 year mortgage rate, monthly average", "Costs and borrowing", "Leading", false, { freq: "W", transform: "monthlyAverage" }),
+  pulse("REVGAP", "Revolving credit growth less real income growth", "Costs and borrowing", "Leading", false, { transform: "growthGap", needs: ["REVOLSL", "DSPIC96"] }),
+  pulse("NFCICREDIT", "Chicago Fed credit subindex, monthly average", "Costs and borrowing", "Leading", false, { freq: "W", transform: "monthlyAverage" }),
+  credit("DRALACBS", "Delinquency, all loans", "Delinquency and losses", "Lagging"),
   credit("DRCCLACBS", "Credit card delinquency, all banks", "Delinquency and losses", "Lagging"),
   credit("DRCLACBS", "Consumer loan delinquency, all banks", "Delinquency and losses", "Lagging"),
+  credit("DROCLACBS", "Other consumer loan delinquency", "Delinquency and losses", "Lagging"),
   credit("DRSFRMACBS", "Mortgage delinquency, all banks", "Delinquency and losses", "Lagging"),
   credit("CORCCACBS", "Credit card charge-off rate", "Delinquency and losses", "Lagging"),
+  credit("CORCACBS", "Consumer loan charge-off rate", "Delinquency and losses", "Lagging"),
   credit("RCCCBBALDPD30P", "Large bank cards 30+ days past due (balances)", "Early stress", "Coincident"),
   credit("RCCCBBALDPD60P", "Large bank cards 60+ days past due (balances)", "Early stress", "Coincident"),
   credit("RCCCBBALDPD90P", "Large bank cards 90+ days past due (balances)", "Early stress", "Lagging"),
@@ -37,7 +52,11 @@ export const INDICATORS: Indicator[] = [
   credit("TDSP", "Household debt service (% of income)", "Debt burden and pricing", "Leading"),
   credit("CDSP", "Consumer debt service (% of income)", "Debt burden and pricing", "Leading"),
   credit("TERMCBCCINTNS", "Card interest rate, accounts charged interest", "Debt burden and pricing", "Leading"),
+  credit("TERMCBPER24NS", "Personal loan rate, 24 months", "Debt burden and pricing", "Leading"),
+  credit("TERMCBAUTO48NS", "New car loan rate, 48 months", "Debt burden and pricing", "Leading"),
+  credit("HNONWPDPI", "Household net worth to disposable income", "Wealth", "Coincident", "Q", true),
   credit("DRTSCLCC", "Banks tightening card standards (net %)", "Credit conditions", "Leading"),
+  credit("DRIWCIL", "Banks more willing to lend to consumers (net %)", "Credit conditions", "Leading", "Q", true),
   credit("NFCI", "Chicago Fed financial conditions index", "Credit conditions", "Leading", "W"),
   credit("NFCILEVERAGE", "Chicago Fed leverage subindex", "Credit conditions", "Leading", "W"),
 ];
@@ -45,17 +64,32 @@ export const INDICATORS: Indicator[] = [
 const au = (id: string, label: string, group: string, signal: Signal, higherIsBetter: boolean, needs: string[], extra: Partial<Indicator> = {}): Indicator =>
   ({ id, label, panel: "au", group, signal, higherIsBetter, freq: "Q", needs, ...extra });
 
-/** Australian measures from RBA statistical tables. `needs` holds the series refs. Third party series in those tables are left out. */
+/**
+ * Australian measures from RBA statistical tables. `needs` holds the series refs. The sentiment index is Westpac and
+ * Melbourne Institute data, and inflation expectations are Melbourne Institute data, both as republished by the RBA.
+ */
 export const AU_INDICATORS: Indicator[] = [
+  au("GICWMICS", "Westpac-Melbourne Institute consumer sentiment", "Sentiment", "Leading", true, ["rba:H3/GICWMICS"], { freq: "M" }),
+  au("GCONEXP", "Consumer inflation expectations, next year", "Sentiment", "Leading", false, ["rba:G3/GCONEXP"]),
   au("GGDPICHDISR", "Household saving ratio", "Savings and income", "Leading", true, ["rba:H2/GGDPICHDISR"]),
   au("GGDPICHRDIY", "Real household disposable income, year on year", "Savings and income", "Leading", true, ["rba:H2/GGDPICHRDIY"]),
+  au("REALWAGE", "Wage growth less inflation", "Savings and income", "Coincident", true, ["rba:H4/GWPIYP", "rba:G1/GCPIAGYP"], { transform: "difference" }),
+  au("GGDPECCVPSHY", "Real household consumption, year on year", "Savings and income", "Coincident", true, ["rba:H2/GGDPECCVPSHY"]),
+  au("GCPIAGYP", "Consumer price inflation, year on year", "Costs and rates", "Coincident", false, ["rba:G1/GCPIAGYP"]),
+  au("GCPIOCPMTMYP", "Trimmed mean inflation, year on year", "Costs and rates", "Coincident", false, ["rba:G1/GCPIOCPMTMYP"]),
+  au("FILRHLBVS", "Standard variable mortgage rate", "Costs and rates", "Leading", false, ["rba:F5/FILRHLBVS"], { freq: "M" }),
+  au("FILRPLRCCS", "Standard credit card rate", "Costs and rates", "Leading", false, ["rba:F5/FILRPLRCCS"], { freq: "M" }),
   au("BHFDDIT", "Household debt to income", "Debt burden", "Leading", false, ["rba:E2/BHFDDIT"]),
+  au("BHFDA", "Household debt to assets", "Debt burden", "Leading", false, ["rba:E2/BHFDA"]),
   au("LPHTICRI", "Housing interest to income", "Debt burden", "Leading", false, ["rba:E13/LPHTICRI"]),
   au("LPHTSPRI", "Scheduled housing repayments to income", "Debt burden", "Coincident", false, ["rba:E13/LPHTSPRI"]),
-  au("LPHTEXRI", "Extra mortgage payments to income", "Buffers", "Leading", true, ["rba:E13/LPHTEXRI"]),
+  au("LPHTEXRI", "Extra mortgage payments to income", "Buffers and wealth", "Leading", true, ["rba:E13/LPHTEXRI"]),
+  au("BHFADIFA", "Household financial assets to income", "Buffers and wealth", "Coincident", true, ["rba:E2/BHFADIFA"]),
   au("CARDSHARE", "Card balances accruing interest (% of all balances)", "Credit use", "Coincident", false, ["rba:C1/CCCCSBAISA", "rba:C1/CCCCSBTSA"], { freq: "M", transform: "sharePercent" }),
   au("DGFACOP12", "Other personal credit, 12 month growth", "Credit use", "Leading", false, ["rba:D1/DGFACOP12"], { freq: "M" }),
   au("GLFSURSA", "Unemployment rate", "Labour", "Coincident", false, ["rba:H5/GLFSURSA"], { freq: "M" }),
+  au("GLFSEPTSYP", "Employment growth, year on year", "Labour", "Coincident", true, ["rba:H5/GLFSEPTSYP"], { freq: "M" }),
+  au("GLFOSVTLF", "Job vacancies to labour force", "Labour", "Leading", true, ["rba:H5/GLFOSVTLF"]),
 ];
 
 /** Fetch from here so that the 10 year window is full for scores from 2015. */
@@ -82,9 +116,14 @@ export function prepare(ind: Indicator, data: Record<string, Obs[]>): Obs[] {
     const [part, whole] = (ind.needs ?? []).map((id) => new Map(get(id).map((p) => [p.date, p.value])));
     return [...part].flatMap(([date, v]) => (whole.get(date) ? [{ date, value: (100 * v) / whole.get(date)! }] : []));
   }
+  if (ind.transform === "difference") {
+    const [a, b] = (ind.needs ?? []).map((id) => new Map(get(id).map((p) => [p.date, p.value])));
+    return [...a].flatMap(([date, v]) => (b.has(date) ? [{ date, value: v - b.get(date)! }] : []));
+  }
   if (ind.panel === "au") return get((ind.needs ?? [])[0]);
   if (ind.transform === "yoy") return applyMeasure(get(ind.id), "yoy", ind.freq);
   if (ind.transform === "monthlyAverage") return monthlyAverage(get(ind.id));
+  if (ind.transform === "monthlyYoy") return applyMeasure(monthlyAverage(get(ind.id)), "yoy", "M");
   return get(ind.id);
 }
 
@@ -114,9 +153,10 @@ export function groupScores(scored: Scored[]): { group: string; score: number; n
   return [...new Set(scored.map((s) => s.ind.group))].map((group) => { const g = scored.filter((s) => s.ind.group === group); return { group, score: mean(g.map((s) => s.score)), n: g.length }; });
 }
 
-/** The pulse is a plain average of its measures. The other panels average their group averages, so a group with many series does not dominate. */
-export function composite(scored: Scored[]): { pulse: number | null; credit: number | null; groups: { group: string; score: number; n: number }[] } {
-  const p = scored.filter((s) => s.ind.panel === "pulse");
+/** Each panel averages its group averages, so a group with many series does not dominate. */
+export function composite(scored: Scored[]) {
+  const pulseGroups = groupScores(scored.filter((s) => s.ind.panel === "pulse"));
   const groups = groupScores(scored.filter((s) => s.ind.panel !== "pulse"));
-  return { pulse: p.length ? mean(p.map((s) => s.score)) : null, credit: groups.length ? mean(groups.map((g) => g.score)) : null, groups };
+  const avg = (g: { score: number }[]) => (g.length ? mean(g.map((x) => x.score)) : null);
+  return { pulse: avg(pulseGroups), credit: avg(groups), pulseGroups, groups };
 }
