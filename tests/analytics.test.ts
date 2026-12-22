@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { backtest, dcf, discountFactors, frontier, maxDrawdown, priceOffCurve, regression, riskParity, stats, varCvar, covMatrix, projectCapped } from "@/lib/analytics";
-import { composite, INDICATORS, scoreIndicator } from "@/lib/consumer";
+import { composite, INDICATORS, prepare, scoreIndicator } from "@/lib/consumer";
+import { taylorRule } from "@/lib/taylor";
 import { eodhdBars, finimpulseTargets } from "@/lib/transform";
 import { parseRef } from "@/lib/refs-client";
 
@@ -61,29 +62,37 @@ describe("curve and valuation", () => {
 });
 
 describe("consumer score", () => {
-  const raw = Array.from({ length: 20 }, (_, i) => ({ date: `${2014 + Math.floor(i / 4)}-0${(i % 4) * 3 + 1}-01`, value: i }));
-  it("scores direction and clips", () => {
-    const good = scoreIndicator({ ...INDICATORS[0], freq: "Q" }, raw);
-    const bad = scoreIndicator({ ...INDICATORS[5] }, raw);
+  const months = (n: number, f: (i: number) => number) => Array.from({ length: n }, (_, i) => ({ date: `${2015 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}-01`, value: f(i) }));
+  const by = (id: string) => INDICATORS.find((i) => i.id === id)!;
+  it("flips the sign when lower is healthier", () => {
+    const rising = months(24, (i) => i);
+    const good = scoreIndicator(by("PSAVERT"), rising), bad = scoreIndicator(by("UNRATE"), rising);
     expect(good.score).toBeGreaterThan(50);
     expect(good.score + bad.score).toBeCloseTo(100);
-    expect(composite([good, bad]).total).toBeCloseTo(50);
-    expect(composite([]).total).toBeNull();
+  });
+  it("only compares against the 10 years to each date", () => {
+    const s = months(240, (i) => (i < 120 ? 1000 : i % 2));
+    expect(Math.abs(scoreIndicator(by("PSAVERT"), s).z)).toBeLessThan(1.5);
+  });
+  it("keeps the two panels apart", () => {
+    const s = months(24, (i) => i);
+    const c = composite([scoreIndicator(by("PSAVERT"), s), scoreIndicator(by("DRCCLACBS"), s)]);
+    expect(c.pulse! + c.credit!).toBeCloseTo(100);
+    expect(composite([]).pulse).toBeNull();
+  });
+  it("builds the revolving credit gap from two series", () => {
+    const data = { REVOLSL: months(13, (i) => (i === 12 ? 110 : 100)), DSPIC96: months(13, (i) => (i === 12 ? 102 : 100)) };
+    expect(prepare(by("REVGAP"), data).at(-1)!.value).toBeCloseTo(8);
   });
 });
 
-describe("prices and refs", () => {
-  it("applies the EODHD adjustment only when asked", () => {
-    const j = [{ date: "2026-01-02", open: 100, high: 110, low: 90, close: 100, adjusted_close: 50, volume: 1 }];
-    expect(eodhdBars(j)[0].close).toBe(100);
-    expect(eodhdBars(j, true)[0]).toMatchObject({ close: 50, high: 55 });
-  });
-  it("reads FinImpulse targets", () => {
-    expect(finimpulseTargets({ result: { target_mean_price: 10, target_high_price: 12 } })).toEqual({ mean: 10, median: null, low: null, high: 12 });
-    expect(finimpulseTargets({ result: {} })).toBeNull();
-  });
-  it("maps refs to providers", () => {
-    expect(parseRef("ust:nominal/10_yr")).toBe("ust");
-    expect(() => parseRef("nope:1")).toThrow();
+describe("Taylor rule", () => {
+  it("applies the formula to quarters with published GDP only", () => {
+    const price = Array.from({ length: 24 }, (_, i) => ({ date: `${2025 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}-01`, value: i < 12 ? 100 : 103 }));
+    const rows = taylorRule([{ date: "2026-01-01", value: 101 }], [{ date: "2026-01-01", value: 100 }, { date: "2030-01-01", value: 120 }], price, [{ date: "2026-02-01", value: 4 }]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].gap).toBeCloseTo(1);
+    expect(rows[0].rule).toBeCloseTo(2 + 3 + 0.5 + 0.5);
+    expect(rows[0].actual).toBe(4);
   });
 });

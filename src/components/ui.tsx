@@ -24,12 +24,12 @@ export function ErrorBanner({ message }: { message: string | null }) {
 export function SeriesMeta({ s }: { s: Series }) {
   return (
     <Text color="secondary">
-      {s.title}{s.units ? `, ${s.units}` : ""}{s.frequency ? `, ${s.frequency}` : ""}. Latest observation {s.latest} ({s.freshness.ageDays} days old). Retrieved {s.retrieved}. {s.citation}
+      {s.title}{s.units ? `, ${s.units}` : ""}{s.frequency ? `, ${s.frequency}` : ""}. Latest observation {s.latest}: {s.points.at(-1)?.value ?? "no value"} ({s.freshness.ageDays} {s.freshness.ageDays === 1 ? "day" : "days"} old). Retrieved {s.retrieved}. {s.citation}
     </Text>
   );
 }
 
-export function ProvenancePill({ p }: { p: Provenance | null }) {
+export function ProvenancePill({ p, name }: { p: Provenance | null; name?: string }) {
   const [open, setOpen] = useState(false);
   if (!p) return null;
   const label = p.used ? (p.rerouted ? `${p.attempts[0].source} → rerouted to ${p.used}` : p.used) : "No source returned data";
@@ -37,7 +37,7 @@ export function ProvenancePill({ p }: { p: Provenance | null }) {
     <StackLayout gap={1}>
       <div>
         <Button appearance="bordered" sentiment={p.used ? (p.rerouted ? "caution" : "neutral") : "negative"} onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-          Source: {label}
+          {name ? `${name} source` : "Source"}: {label}
         </Button>
       </div>
       {open && (

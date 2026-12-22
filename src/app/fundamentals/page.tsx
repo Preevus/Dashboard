@@ -39,6 +39,7 @@ export default function Fundamentals() {
       ["FinImpulse", keys.finimpulse ? () => guarded("finimpulse", async () => finimpulseTargets(await proxyPost("finimpulse", "/v1/summary", { symbol: sym }, keys.finimpulse))) : null, "Needs your FinImpulse key in the Vault."],
       ["Alpha Vantage (mean only)", keys.alphavantage ? () => guarded("alphavantage", async () => {
         const j = await proxyFetch<Record<string, string>>("alphavantage", { path: "/query", function: "OVERVIEW", symbol: sym }, keys.alphavantage);
+        if (!j.Symbol) throw new Error(j.Note || j.Information || "No overview returned for that symbol.");
         const mean = Number(j.AnalystTargetPrice);
         return mean > 0 ? { mean, median: null, low: null, high: null } : null;
       }) : null, "Needs your Alpha Vantage key in the Vault."],

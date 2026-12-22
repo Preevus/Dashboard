@@ -128,6 +128,7 @@ export default function Macro() {
           <EChart option={option} />
           <SeriesMeta s={s} />
           <VerifyPill c={check} />
+          {b?.latest && s.latest && b.latest < s.latest && <Text color="secondary">The second source runs to {b.latest}, so the {s.latest} value is not cross-checked yet.</Text>}
           {b && <SeriesMeta s={b} />}
         </Section>
       )}

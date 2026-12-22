@@ -113,7 +113,7 @@ export default function PortfolioLab() {
           </Section>
           <Section title="Efficient frontier"><EChart option={charts.frontier} /></Section>
           <Section title="Backtest, growth of 1, rebalanced every 21 trading days"><EChart option={charts.growth} /><Text color="secondary">Optimised weights are fitted on the same period they are tested on, so they look better here than they would going forward.</Text></Section>
-          <Section title="Correlation"><EChart option={charts.heat} />{set.p.provenance.map((p, i) => <ProvenancePill key={i} p={p} />)}</Section>
+          <Section title="Correlation"><EChart option={charts.heat} />{set.p.provenance.map((p, i) => <ProvenancePill key={i} p={p} name={set.p.names[i]} />)}</Section>
         </>
       )}
     </StackLayout>

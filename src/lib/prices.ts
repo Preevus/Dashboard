@@ -3,7 +3,7 @@ import type { Keys } from "./vault";
 import { alignReturns, type ReturnsMatrix } from "./returns";
 import type { Bar } from "./transform";
 
-export interface PriceSet { matrix: ReturnsMatrix; provenance: Provenance[]; warnings: string[] }
+export interface PriceSet { matrix: ReturnsMatrix; provenance: Provenance[]; names: string[]; warnings: string[] }
 
 /** A one day move this large usually means an unadjusted split. */
 export function splitWarnings(m: ReturnsMatrix): string[] {
@@ -24,7 +24,7 @@ export async function loadReturns(symbols: string[], keys: Keys, serviceOn: bool
   }
   const matrix = alignReturns(bars);
   if (matrix.data.length < 30) throw new Error(`Only ${matrix.data.length} shared trading days. Need at least 30.`);
-  return { matrix, provenance, warnings: splitWarnings(matrix) };
+  return { matrix, provenance, names: symbols, warnings: splitWarnings(matrix) };
 }
 
 export const parseSymbols = (s: string, max = 10) => [...new Set(s.split(/[,\s]+/).map((x) => x.toUpperCase()).filter(Boolean))].slice(0, max);

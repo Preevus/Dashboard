@@ -11,6 +11,15 @@ import { todayAEST } from "@/lib/freshness";
 type Row = { date: string; v: Record<string, number> };
 const TENORS: [string, number][] = [["1_mo", 1 / 12], ["3_mo", 0.25], ["6_mo", 0.5], ["1_yr", 1], ["2_yr", 2], ["3_yr", 3], ["5_yr", 5], ["7_yr", 7], ["10_yr", 10], ["20_yr", 20], ["30_yr", 30]];
 const curveOf = (r: Row): CurvePoint[] => TENORS.filter(([k]) => k in r.v).map(([k, t]) => ({ t, y: r.v[k] }));
+/** The last row on or before the latest date moved back by the given number of months. */
+function monthsBefore(rows: Row[], months: number): Row | undefined {
+  const end = rows.at(-1);
+  if (!end) return undefined;
+  const d = new Date(`${end.date}T00:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() - months);
+  const cut = d.toISOString().slice(0, 10);
+  return rows.findLast((r) => r.date <= cut);
+}
 const val = (e: unknown) => (e as { target: HTMLInputElement }).target.value;
 
 async function year(y: number): Promise<Row[]> {
@@ -32,7 +41,7 @@ export default function YieldCurve() {
   }, []);
 
   const latest = rows.at(-1);
-  const marks = useMemo(() => [1, 22, 253].flatMap((back) => { const r = rows.at(-back); return r ? [r] : []; }), [rows]);
+  const marks = useMemo(() => [0, 1, 12].flatMap((m) => { const r = monthsBefore(rows, m); return r ? [r] : []; }), [rows]);
   const charts = useMemo(() => rows.length ? ({
     curve: {
       tooltip: { trigger: "axis" }, legend: { top: 0 }, grid: { left: 48, right: 16, top: 40, bottom: 32 },

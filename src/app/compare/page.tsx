@@ -52,7 +52,7 @@ export default function Compare() {
     } as EChartsOption,
     scatter: {
       tooltip: {}, grid: { left: 56, right: 16, top: 16, bottom: 48 },
-      xAxis: { type: "value", scale: true, name: out.a.ref, nameLocation: "middle", nameGap: 28 }, yAxis: { type: "value", scale: true },
+      xAxis: { type: "value", scale: true, name: out.a.ref, nameLocation: "middle", nameGap: 28 }, yAxis: { type: "value", scale: true, name: out.b.ref },
       series: [{ type: "scatter", data: m.x.map((v, i) => [v, m.y[i]]) }],
     } as EChartsOption,
     roll: {

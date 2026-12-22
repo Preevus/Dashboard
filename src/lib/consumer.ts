@@ -1,43 +1,98 @@
-/** Consumer health score. This is our own model: each measure is scored against its own history since 2012, then averaged by group. */
+/**
+ * Consumer health scores. Our own model, following the two view design in the "Econometric Measures" notes:
+ * a monthly fast pulse and a mostly quarterly credit panel, never blended into one number.
+ */
 import { mean, std } from "./analytics";
 import { applyMeasure } from "./transform";
 
-export interface Indicator { id: string; label: string; group: string; higherIsBetter: boolean; yoy?: boolean; freq: "M" | "Q" | "W" }
+export type Obs = { date: string; value: number };
+export type Signal = "Leading" | "Coincident" | "Lagging";
+export interface Indicator {
+  id: string; label: string; panel: "pulse" | "credit"; group: string; signal: Signal; higherIsBetter: boolean; freq: "M" | "Q" | "W";
+  transform?: "yoy" | "monthlyAverage" | "growthGap"; needs?: string[];
+}
+
+const pulse = (id: string, label: string, signal: Signal, higherIsBetter: boolean, extra: Partial<Indicator> = {}): Indicator =>
+  ({ id, label, panel: "pulse", group: "Fast pulse", signal, higherIsBetter, freq: "M", ...extra });
+const credit = (id: string, label: string, group: string, signal: Signal, freq: "M" | "Q" | "W" = "Q"): Indicator =>
+  ({ id, label, panel: "credit", group, signal, higherIsBetter: false, freq });
+
 export const INDICATORS: Indicator[] = [
-  { id: "PSAVERT", label: "Personal saving rate (% of disposable income)", group: "Savings and income", higherIsBetter: true, freq: "M" },
-  { id: "DSPIC96", label: "Real disposable income, year on year", group: "Savings and income", higherIsBetter: true, yoy: true, freq: "M" },
-  { id: "TDSP", label: "Household debt service (% of income)", group: "Debt burden", higherIsBetter: false, freq: "Q" },
-  { id: "CDSP", label: "Consumer debt service (% of income)", group: "Debt burden", higherIsBetter: false, freq: "Q" },
-  { id: "REVOLSL", label: "Revolving consumer credit, year on year", group: "Debt burden", higherIsBetter: false, yoy: true, freq: "M" },
-  { id: "DRCCLACBS", label: "Credit card delinquency, all banks", group: "Delinquency", higherIsBetter: false, freq: "Q" },
-  { id: "DRCLACBS", label: "Consumer loan delinquency, all banks", group: "Delinquency", higherIsBetter: false, freq: "Q" },
-  { id: "DRSFRMACBS", label: "Mortgage delinquency, all banks", group: "Delinquency", higherIsBetter: false, freq: "Q" },
-  { id: "CORCCACBS", label: "Credit card charge-off rate", group: "Delinquency", higherIsBetter: false, freq: "Q" },
-  { id: "RCCCBACTDPD30P", label: "Large bank cards 30+ days past due (accounts)", group: "Early stress", higherIsBetter: false, freq: "Q" },
-  { id: "RCCCBBALDPD90P", label: "Large bank cards 90+ days past due (balances)", group: "Early stress", higherIsBetter: false, freq: "Q" },
-  { id: "RCCCBSHRMIN", label: "Card accounts paying only the minimum", group: "Early stress", higherIsBetter: false, freq: "Q" },
-  { id: "NFCICREDIT", label: "Chicago Fed credit conditions subindex", group: "Credit conditions", higherIsBetter: false, freq: "W" },
-  { id: "NFCI", label: "Chicago Fed financial conditions index", group: "Credit conditions", higherIsBetter: false, freq: "W" },
-  { id: "UMCSENT", label: "Michigan consumer sentiment", group: "Sentiment", higherIsBetter: true, freq: "M" },
+  pulse("PSAVERT", "Personal saving rate (% of disposable income)", "Leading", true),
+  pulse("DSPIC96", "Real disposable income, year on year", "Leading", true, { transform: "yoy" }),
+  pulse("REVGAP", "Revolving credit growth less real income growth", "Leading", false, { transform: "growthGap", needs: ["REVOLSL", "DSPIC96"] }),
+  pulse("UMCSENT", "Michigan consumer sentiment", "Leading", true),
+  pulse("UNRATE", "Unemployment rate", "Coincident", false),
+  pulse("SAHMREALTIME", "Real time Sahm rule indicator", "Coincident", false),
+  pulse("NFCICREDIT", "Chicago Fed credit subindex, monthly average", "Leading", false, { freq: "W", transform: "monthlyAverage" }),
+  credit("DRCCLACBS", "Credit card delinquency, all banks", "Delinquency and losses", "Lagging"),
+  credit("DRCLACBS", "Consumer loan delinquency, all banks", "Delinquency and losses", "Lagging"),
+  credit("DRSFRMACBS", "Mortgage delinquency, all banks", "Delinquency and losses", "Lagging"),
+  credit("CORCCACBS", "Credit card charge-off rate", "Delinquency and losses", "Lagging"),
+  credit("RCCCBBALDPD30P", "Large bank cards 30+ days past due (balances)", "Early stress", "Coincident"),
+  credit("RCCCBBALDPD60P", "Large bank cards 60+ days past due (balances)", "Early stress", "Coincident"),
+  credit("RCCCBBALDPD90P", "Large bank cards 90+ days past due (balances)", "Early stress", "Lagging"),
+  credit("RCCCBACTDPD30P", "Large bank cards 30+ days past due (accounts)", "Early stress", "Coincident"),
+  credit("RCCCBSHRMIN", "Card accounts paying only the minimum", "Early stress", "Coincident"),
+  credit("TDSP", "Household debt service (% of income)", "Debt burden and pricing", "Leading"),
+  credit("CDSP", "Consumer debt service (% of income)", "Debt burden and pricing", "Leading"),
+  credit("TERMCBCCINTNS", "Card interest rate, accounts charged interest", "Debt burden and pricing", "Leading"),
+  credit("DRTSCLCC", "Banks tightening card standards (net %)", "Credit conditions", "Leading"),
+  credit("NFCI", "Chicago Fed financial conditions index", "Credit conditions", "Leading", "W"),
+  credit("NFCILEVERAGE", "Chicago Fed leverage subindex", "Credit conditions", "Leading", "W"),
 ];
 
-export const HISTORY_START = "2012-07-01";
+/** Fetch from here so that the 10 year window is full for scores from 2015. */
+export const HISTORY_START = "2005-01-01";
+const WINDOW_YEARS = 10;
+const MIN_OBS = 8;
+
+export const fredIds = (): string[] => [...new Set(INDICATORS.flatMap((i) => i.needs ?? [i.id]))];
+
+function monthlyAverage(raw: Obs[]): Obs[] {
+  const by = new Map<string, number[]>();
+  for (const p of raw) { const k = `${p.date.slice(0, 7)}-01`; by.set(k, [...(by.get(k) ?? []), p.value]); }
+  return [...by].map(([date, v]) => ({ date, value: mean(v) }));
+}
+
+/** Turns the fetched FRED series into the series that gets scored. */
+export function prepare(ind: Indicator, data: Record<string, Obs[]>): Obs[] {
+  const get = (id: string) => { const s = data[id]; if (!s) throw new RangeError(`${id} did not load.`); return s; };
+  if (ind.transform === "growthGap") {
+    const [a, b] = (ind.needs ?? []).map((id) => new Map(applyMeasure(get(id), "yoy", "M").map((p) => [p.date, p.value])));
+    return [...a].flatMap(([date, v]) => (b.has(date) ? [{ date, value: v - b.get(date)! }] : []));
+  }
+  if (ind.transform === "yoy") return applyMeasure(get(ind.id), "yoy", ind.freq);
+  if (ind.transform === "monthlyAverage") return monthlyAverage(get(ind.id));
+  return get(ind.id);
+}
 
 export interface Scored { ind: Indicator; value: number; date: string; z: number; score: number; history: { date: string; score: number }[] }
 
-/** 50 is the measure's own average since 2012. Each standard deviation in the healthy direction adds 20 points, clipped to 0 to 100. */
-export function scoreIndicator(ind: Indicator, raw: { date: string; value: number }[]): Scored {
-  const series = (ind.yoy ? applyMeasure(raw, "yoy", ind.freq) : raw).filter((p) => p.date >= HISTORY_START);
-  if (series.length < 8) throw new RangeError(`${ind.id}: too little history to score.`);
-  const vals = series.map((p) => p.value), m = mean(vals), s = std(vals);
-  const toScore = (v: number) => (s > 0 ? Math.min(100, Math.max(0, 50 + 20 * ((v - m) / s) * (ind.higherIsBetter ? 1 : -1))) : 50);
-  const last = series[series.length - 1];
-  return { ind, value: last.value, date: last.date, z: s > 0 ? (last.value - m) / s : 0, score: toScore(last.value), history: series.map((p) => ({ date: p.date, score: toScore(p.value) })) };
+/**
+ * Each observation is compared with the 10 years ending on its own date. 50 is that window's average,
+ * each standard deviation in the healthy direction adds 20 points, clipped to 0 to 100.
+ */
+export function scoreIndicator(ind: Indicator, series: Obs[]): Scored {
+  const scored: { date: string; z: number; score: number }[] = [];
+  let from = 0;
+  for (let i = 0; i < series.length; i++) {
+    const cutoff = `${Number(series[i].date.slice(0, 4)) - WINDOW_YEARS}${series[i].date.slice(4)}`;
+    while (series[from].date <= cutoff) from++;
+    if (i - from + 1 < MIN_OBS) continue;
+    const vals = series.slice(from, i + 1).map((p) => p.value), s = std(vals);
+    const z = s > 0 ? (series[i].value - mean(vals)) / s : 0;
+    scored.push({ date: series[i].date, z, score: Math.min(100, Math.max(0, 50 + 20 * z * (ind.higherIsBetter ? 1 : -1))) });
+  }
+  if (!scored.length) throw new RangeError(`${ind.id}: too little history to score.`);
+  const last = scored[scored.length - 1];
+  return { ind, value: series[series.length - 1].value, date: last.date, z: last.z, score: last.score, history: scored.map(({ date, score }) => ({ date, score })) };
 }
 
-/** Composite is the plain average of group averages, so a group with many series does not dominate. */
-export function composite(scored: Scored[]): { total: number | null; groups: { group: string; score: number; n: number }[] } {
-  const names = [...new Set(scored.map((s) => s.ind.group))];
-  const groups = names.map((group) => { const g = scored.filter((s) => s.ind.group === group); return { group, score: mean(g.map((s) => s.score)), n: g.length }; });
-  return { total: groups.length ? mean(groups.map((g) => g.score)) : null, groups };
+/** The pulse is a plain average of its measures. The credit panel averages its group averages, so a group with many series does not dominate. */
+export function composite(scored: Scored[]): { pulse: number | null; credit: number | null; groups: { group: string; score: number; n: number }[] } {
+  const p = scored.filter((s) => s.ind.panel === "pulse");
+  const c = scored.filter((s) => s.ind.panel === "credit");
+  const groups = [...new Set(c.map((s) => s.ind.group))].map((group) => { const g = c.filter((s) => s.ind.group === group); return { group, score: mean(g.map((s) => s.score)), n: g.length }; });
+  return { pulse: p.length ? mean(p.map((s) => s.score)) : null, credit: groups.length ? mean(groups.map((g) => g.score)) : null, groups };
 }
