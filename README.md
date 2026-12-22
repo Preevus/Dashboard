@@ -51,6 +51,8 @@ Pairs live in `src/lib/crosscheck.ts`. The FRED IDs were confirmed to exist and 
 
 Nothing here needs a paid plan. Local quota guard (`src/lib/quota.ts`, counted in AEST) stops calls before the free allowances run out: FinImpulse 500 a month, Alpha Vantage 25 a day, Massive 5 a minute, Finnhub 60 a minute. Because verification asks two sources per load, expect roughly 8 chart loads a day on Alpha Vantage alone. The provider's own counter is authoritative.
 
+Price targets from yfinance run in `api/yf.py`, a small Vercel Python function, and do not need the optimiser service.
+
 The optimiser service in `services/optimiser` is ready but not deployed. When deployed it uses Cloud Run with minimum instances 0, so it scales to zero and idles at no cost.
 
 ```
@@ -77,4 +79,4 @@ All calculations run in the browser.
 | Compare | Two series on monthly averages: correlation, regression, rolling correlation |
 | Valuation | Discounted cash flow prefilled from SEC filings |
 | Consumer health | Our own 0 to 100 scores (10 year rolling window): US fast pulse and credit panel from FRED, Australia from RBA tables, plus a Taylor rule |
-| Fundamentals | Analyst price targets from FinImpulse, Alpha Vantage and, once the service is deployed, yfinance |
+| Fundamentals | Analyst price targets from FinImpulse, Alpha Vantage and, yfinance (the `api/yf.py` Python function on Vercel, unofficial Yahoo data, no key) |

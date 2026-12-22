@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Button, FlexLayout, FormField, FormFieldLabel, Input, StackLayout, Text } from "@salt-ds/core";
 import { useVault } from "@/components/Providers";
 import { ErrorBanner, Section } from "@/components/ui";
-import { proxyFetch, proxyPost, serviceFetch } from "@/lib/client-fetch";
+import { proxyFetch, proxyPost } from "@/lib/client-fetch";
 import { finimpulseTargets, type Targets } from "@/lib/transform";
 import { guarded } from "@/lib/quota";
 
@@ -12,7 +12,14 @@ const FIELDS: [string, string][] = [
   ["EPS", "EPS"], ["Dividend yield", "DividendYield"], ["Profit margin", "ProfitMargin"], ["52 week high", "52WeekHigh"], ["52 week low", "52WeekLow"],
 ];
 
-const serviceOn = process.env.NEXT_PUBLIC_SERVICE_ENABLED === "1";
+/** The Python function in api/yf.py. It only runs on Vercel, so a local copy of the app has no answer. */
+async function yfinanceTargets(symbol: string): Promise<Targets | null> {
+  const r = await fetch(`/api/yf?symbol=${encodeURIComponent(symbol)}`);
+  const j = (await r.json().catch(() => null)) as { targets?: Targets | null; message?: string } | null;
+  if (!r.ok || !j) throw new Error(j?.message ?? `yfinance function returned HTTP ${r.status}. It only runs on the deployed site.`);
+  return j.targets ?? null;
+}
+
 type TargetRow = { source: string; t: Targets | null; note?: string };
 
 /** Alpha Vantage answers with a sales message both for paid endpoints and for a used up daily limit. */
@@ -44,7 +51,7 @@ export default function Fundamentals() {
     setLoadingTargets(true);
     const sym = symbol.trim().toUpperCase();
     const jobs: [string, (() => Promise<Targets | null>) | null, string][] = [
-      ["yfinance", serviceOn ? async () => (await serviceFetch<{ targets: Targets | null }>("targets", { symbol: sym })).targets : null, "Needs the Python service, which is not deployed."],
+      ["yfinance", () => yfinanceTargets(sym), ""],
       ["FinImpulse", keys.finimpulse ? () => guarded("finimpulse", async () => finimpulseTargets(await proxyPost("finimpulse", "/v1/summary", { symbol: sym }, keys.finimpulse))) : null, "Needs your FinImpulse key in the Vault."],
       ["Alpha Vantage (mean only)", keys.alphavantage ? () => guarded("alphavantage", async () => {
         const j = await proxyFetch<Record<string, string>>("alphavantage", { path: "/query", function: "OVERVIEW", symbol: sym }, keys.alphavantage);
