@@ -8,6 +8,8 @@ import type { Series } from "@/lib/series";
 
 const val = (e: unknown) => (e as { target: HTMLInputElement }).target.value;
 const M = 1e6;
+const CAPEX_TAGS = ["PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets"];
+const millions = (v: number) => `${(v / M).toFixed(0)}m`;
 const FIELDS = [
   ["fcf", "Free cash flow (millions)"], ["growth", "Growth % a year"], ["years", "Forecast years"], ["terminalGrowth", "Terminal growth %"], ["rate", "Discount rate %"],
   ["cash", "Cash and securities (millions)"], ["debt", "Debt (millions)"], ["shares", "Shares (millions)"], ["price", "Market price per share"],
@@ -37,9 +39,13 @@ export default function Valuation() {
     };
     const put = (k: Key, v: number) => setF((x) => ({ ...x, [k]: (v / M).toFixed(0) }));
     await attempt("Free cash flow", async () => {
-      const [cfo, capex] = await Promise.all([latest(t, "us-gaap", "NetCashProvidedByUsedInOperatingActivities", "A"), latest(t, "us-gaap", "PaymentsToAcquirePropertyPlantAndEquipment", "A")]);
-      if (cfo.date !== capex.date) throw new Error(`Operating cash flow (${cfo.date}) and capital spending (${capex.date}) are for different years.`);
-      put("fcf", cfo.value - capex.value); out.push(`Free cash flow is operating cash flow less capital spending for the year to ${cfo.date}.`);
+      const cfo = await latest(t, "us-gaap", "NetCashProvidedByUsedInOperatingActivities", "A");
+      // Companies file capital spending under either label (Newmont uses the second), so take the one for the same year.
+      const found = await Promise.all(CAPEX_TAGS.map((tag) => latest(t, "us-gaap", tag, "A").catch(() => null)));
+      const capex = found.find((x) => x?.date === cfo.date);
+      if (!capex) throw new Error(`No capital spending figure was found for the year to ${cfo.date}.`);
+      put("fcf", cfo.value - capex.value);
+      out.push(`Free cash flow is operating cash flow (${millions(cfo.value)}) less capital spending (${millions(capex.value)}) for the year to ${cfo.date}.`);
     });
     await attempt("Cash", async () => {
       const p = await latest(t, "us-gaap", "CashAndCashEquivalentsAtCarryingValue", "Q");
@@ -67,7 +73,13 @@ export default function Valuation() {
   let implied: number | null = null, market: number | null = null;
   let result: ReturnType<typeof dcf> | null = null, grid: { r: number; row: { g: number; v: number | null }[] }[] = [], problem: string | null = null;
   const n = (k: Key) => (f[k].trim() === "" ? NaN : Number(f[k]));
-  if (f.fcf && f.shares) {
+  // Say why there is no value instead of leaving the space empty.
+  const noValue = !loaded || busy ? null
+    : f.fcf.trim() === "" ? "Free cash flow was not found in the filings, so there is no value per share. Enter it by hand if you have it."
+    : n("fcf") <= 0 ? `Free cash flow is ${n("fcf") === 0 ? "zero" : "negative"} (${f.fcf}m), so a discounted cash flow cannot value this company from it.`
+    : f.shares.trim() === "" ? "The share count was not found, so there is no value per share."
+    : null;
+  if (f.fcf && f.shares && !(n("fcf") <= 0)) {
     const base = { fcf: n("fcf"), growth: n("growth") / 100, terminalGrowth: n("terminalGrowth") / 100, rate: n("rate") / 100, years: n("years"), cash: n("cash"), debt: n("debt"), shares: n("shares") };
     try {
       result = dcf(base);
@@ -95,6 +107,7 @@ export default function Valuation() {
         </FlexLayout>
       </Section>
       <ErrorBanner message={err ?? problem} />
+      {noValue && <Section title="No value per share"><Text>{noValue}</Text></Section>}
       {result && (
         <Section title={`Value per share ${result.perShare.toFixed(2)}`}>
           {market !== null && (
