@@ -1,6 +1,7 @@
 "use client";
 import { useState, type ReactNode } from "react";
 import { Banner, BannerContent, Button, Card, StackLayout, Text } from "@salt-ds/core";
+import { fmtDate } from "@/lib/format";
 import type { Provenance } from "@/lib/router";
 import type { Series } from "@/lib/series";
 import { LABEL, type Check } from "@/lib/verify";
@@ -9,10 +10,19 @@ export function Section({ title, children }: { title: string; children: ReactNod
   return (
     <Card>
       <StackLayout gap={2}>
-        <Text styleAs="h3" as="h2">{title}</Text>
+        <h2 className="section-title">{title}</h2>
         {children}
       </StackLayout>
     </Card>
+  );
+}
+
+export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <div className="page-head">
+      <Text styleAs="h1" as="h1">{title}</Text>
+      {children && <p>{children}</p>}
+    </div>
   );
 }
 
@@ -22,10 +32,17 @@ export function ErrorBanner({ message }: { message: string | null }) {
 }
 
 export function SeriesMeta({ s }: { s: Series }) {
+  const last = s.points.at(-1)?.value;
   return (
-    <Text color="secondary">
-      {s.title}{s.units ? `, ${s.units}` : ""}{s.frequency ? `, ${s.frequency}` : ""}. Latest observation {s.latest}: {s.points.at(-1)?.value ?? "no value"} ({s.freshness.ageDays} {s.freshness.ageDays === 1 ? "day" : "days"} old). Retrieved {s.retrieved}. {s.citation}
-    </Text>
+    <div>
+      <Text>
+        <strong>{s.title}</strong>{s.units ? `, ${s.units}` : ""}. Latest {last ?? "no value"} on {fmtDate(s.latest ?? "")} ({s.freshness.ageDays} {s.freshness.ageDays === 1 ? "day" : "days"} old).
+      </Text>
+      <details className="source">
+        <summary>Source details</summary>
+        <p>{s.frequency ? `Frequency ${s.frequency}. ` : ""}Retrieved {s.retrieved}. {s.citation}</p>
+      </details>
+    </div>
   );
 }
 
@@ -41,14 +58,14 @@ export function ProvenancePill({ p, name }: { p: Provenance | null; name?: strin
         </Button>
       </div>
       {open && (
-        <table className="data-table">
+        <div className="table-wrap"><table className="data-table">
           <thead><tr><th>Source</th><th>HTTP path</th><th>Result</th><th className="num">ms</th></tr></thead>
           <tbody>
             {p.attempts.map((a, i) => (
               <tr key={i}><td>{a.source}</td><td><code>{a.path}</code></td><td>{a.ok ? "ok" : a.error}</td><td className="num">{a.ms}</td></tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       )}
     </StackLayout>
   );
@@ -77,14 +94,14 @@ export function VerifyPill({ c }: { c: Check | null }) {
             </Text>
           )}
           {c.rows.length > 1 && (
-            <table className="data-table">
+            <div className="table-wrap"><table className="data-table">
               <thead><tr><th>Date</th><th className="num">{c.primary}</th><th className="num">{c.secondary}</th><th className="num">Gap</th><th>Within tolerance</th></tr></thead>
               <tbody>
                 {c.rows.slice(-12).reverse().map((r) => (
                   <tr key={r.t}><td>{r.t}</td><td className="num">{r.a.toPrecision(6)}</td><td className="num">{r.b.toPrecision(6)}</td><td className="num">{r.absDiff.toPrecision(3)}</td><td>{r.ok ? "yes" : "no"}</td></tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           )}
         </StackLayout>
       )}

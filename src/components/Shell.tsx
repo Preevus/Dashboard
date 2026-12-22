@@ -1,49 +1,46 @@
 "use client";
-import { usePathname, useRouter } from "next/navigation";
-import type { ReactNode } from "react";
-import { FlexItem, NavigationItem, Text } from "@salt-ds/core";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useState, type ReactNode } from "react";
 import { AuthBar } from "./AuthBar";
+import { useVault } from "./Providers";
 
-const NAV = [
-  { href: "/", label: "Home" },
-  { href: "/chart-studio", label: "Chart studio" },
-  { href: "/macro", label: "Macro" },
-  { href: "/market-structure", label: "Market structure" },
-  { href: "/fundamentals", label: "Fundamentals" },
-  { href: "/bonds", label: "Bonds" },
-  { href: "/curve", label: "Yield curve" },
-  { href: "/portfolio", label: "Portfolio lab" },
-  { href: "/compare", label: "Compare" },
-  { href: "/valuation", label: "Valuation" },
-  { href: "/consumer", label: "Consumer health" },
-  { href: "/identifiers", label: "Identifiers" },
-  { href: "/optimiser", label: "Optimiser" },
-  { href: "/audit", label: "Audit" },
-  { href: "/health", label: "Source health" },
-  { href: "/vault", label: "Vault" },
+const NAV: { title: string; links: [string, string][] }[] = [
+  { title: "Markets", links: [["/", "Home"], ["/macro", "Macro"], ["/curve", "Yield curve"], ["/chart-studio", "Chart studio"], ["/market-structure", "Market structure"]] },
+  { title: "Analysis", links: [["/consumer", "Consumer health"], ["/portfolio", "Portfolio lab"], ["/optimiser", "Optimiser"], ["/compare", "Compare"], ["/bonds", "Bonds"]] },
+  { title: "Companies", links: [["/fundamentals", "Fundamentals"], ["/valuation", "Valuation"], ["/identifiers", "Identifiers"]] },
+  { title: "Settings", links: [["/vault", "Vault"], ["/health", "Source health"], ["/audit", "Audit"]] },
 ];
 
 export function Shell({ children, auth }: { children: ReactNode; auth: boolean }) {
   const path = usePathname();
-  const router = useRouter();
+  const { unlocked } = useVault();
+  const [open, setOpen] = useState(false);
   return (
-    <>
-      <nav className="topnav" aria-label="Primary">
-        <Text styleAs="h3" as="span">FinResearch</Text>
-        {NAV.map((n) => (
-          <NavigationItem
-            key={n.href}
-            href={n.href}
-            active={n.href === "/" ? path === "/" : path.startsWith(n.href)}
-            onClick={(e) => { e.preventDefault(); router.push(n.href); }}
-          >
-            {n.label}
-          </NavigationItem>
-        ))}
-        <FlexItem grow={1} />
-        {auth && <AuthBar />}
-      </nav>
+    <div className="app">
+      <header className="side">
+        <div className="brand">
+          <Link href="/" onClick={() => setOpen(false)}>Fin<span>Research</span></Link>
+          <button type="button" className="menu-toggle" aria-expanded={open} aria-controls="primary-nav" onClick={() => setOpen((o) => !o)}>{open ? "Close" : "Menu"}</button>
+        </div>
+        <div className={`nav-body${open ? " open" : ""}`} id="primary-nav">
+          <nav aria-label="Primary">
+            {NAV.map((g) => (
+              <div className="nav-group" key={g.title}>
+                <span className="nav-title">{g.title}</span>
+                {g.links.map(([href, label]) => (
+                  <Link key={href} href={href} className="nav-link" aria-current={(href === "/" ? path === "/" : path.startsWith(href)) ? "page" : undefined} onClick={() => setOpen(false)}>
+                    {label}
+                    {href === "/vault" && <span className={`lock${unlocked ? " open" : ""}`}>{unlocked ? "Unlocked" : "Locked"}</span>}
+                  </Link>
+                ))}
+              </div>
+            ))}
+          </nav>
+          {auth && <div className="side-foot"><AuthBar /></div>}
+        </div>
+      </header>
       <main className="page">{children}</main>
-    </>
+    </div>
   );
 }

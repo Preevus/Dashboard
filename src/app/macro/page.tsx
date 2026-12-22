@@ -4,34 +4,43 @@ import { Button, FlexLayout, FormField, FormFieldLabel, Input, StackLayout, Text
 import type { EChartsOption } from "echarts";
 import { EChart } from "@/components/EChart";
 import { useVault } from "@/components/Providers";
-import { ErrorBanner, Section, SeriesMeta, VerifyPill } from "@/components/ui";
+import { ErrorBanner, Section, SeriesMeta, VerifyPill, PageHeader } from "@/components/ui";
 import { ProxyError, proxyFetch } from "@/lib/client-fetch";
 import { checkFresh } from "@/lib/freshness";
+import { fmtDate } from "@/lib/format";
 import type { Series } from "@/lib/series";
 import { applyMeasure, type Measure } from "@/lib/transform";
 import type { Check } from "@/lib/verify";
 
-const PRESETS: { label: string; ref: string }[] = [
-  { label: "PCE (level)", ref: "fred:PCE" },
-  { label: "PCE price index", ref: "fred:PCEPI" },
-  { label: "Core PCE price index", ref: "fred:PCEPILFE" },
-  { label: "Real PCE", ref: "fred:PCEC96" },
-  { label: "CPI (all items)", ref: "fred:CPIAUCSL" },
-  { label: "Unemployment rate", ref: "fred:UNRATE" },
-  { label: "Real GDP", ref: "fred:GDPC1" },
-  { label: "US fed funds (DFF)", ref: "fred:DFF" },
-  { label: "US 10y yield (DGS10)", ref: "fred:DGS10" },
-  { label: "US 2y yield (DGS2)", ref: "fred:DGS2" },
-  { label: "Treasury 10y (home.treasury.gov)", ref: "ust:nominal/10_yr" },
-  { label: "Treasury 2y (home.treasury.gov)", ref: "ust:nominal/2_yr" },
-  { label: "Treasury 10y real", ref: "ust:real/10_yr" },
-  { label: "Euro area HICP (ECB)", ref: "ecb:HICP/M.U2.N.000000.4D0.INX" },
-  { label: "AU CPI (ABS)", ref: "abs:CPI/1.10001.10.50.Q" },
-  { label: "BoE Bank Rate", ref: "boe:IUDBEDR" },
-  { label: "GBP/USD (BoE)", ref: "boe:XUDLUSS" },
-  { label: "RBA cash rate (F1)", ref: "rba:F1/FIRMMCRTD" },
-  { label: "AUD/USD (RBA F11.1)", ref: "rba:F11.1/FXRUSD" },
-  { label: "EUR/USD (ECB)", ref: "ecb:EXR/D.USD.EUR.SP00.A" },
+const GROUPS: { title: string; colour: string; items: { label: string; ref: string }[] }[] = [
+  { title: "Inflation", colour: "#b83c08", items: [
+    { label: "CPI (all items)", ref: "fred:CPIAUCSL" },
+    { label: "PCE price index", ref: "fred:PCEPI" },
+    { label: "Core PCE price index", ref: "fred:PCEPILFE" },
+    { label: "Euro area HICP (ECB)", ref: "ecb:HICP/M.U2.N.000000.4D0.INX" },
+    { label: "AU CPI (ABS)", ref: "abs:CPI/1.10001.10.50.Q" },
+  ] },
+  { title: "Growth and jobs", colour: "#04703f", items: [
+    { label: "Real GDP", ref: "fred:GDPC1" },
+    { label: "PCE (level)", ref: "fred:PCE" },
+    { label: "Real PCE", ref: "fred:PCEC96" },
+    { label: "Unemployment rate", ref: "fred:UNRATE" },
+  ] },
+  { title: "Rates", colour: "#0050c8", items: [
+    { label: "RBA cash rate (F1)", ref: "rba:F1/FIRMMCRTD" },
+    { label: "US fed funds (DFF)", ref: "fred:DFF" },
+    { label: "BoE Bank Rate", ref: "boe:IUDBEDR" },
+    { label: "US 10y yield (DGS10)", ref: "fred:DGS10" },
+    { label: "US 2y yield (DGS2)", ref: "fred:DGS2" },
+    { label: "Treasury 10y (home.treasury.gov)", ref: "ust:nominal/10_yr" },
+    { label: "Treasury 2y (home.treasury.gov)", ref: "ust:nominal/2_yr" },
+    { label: "Treasury 10y real", ref: "ust:real/10_yr" },
+  ] },
+  { title: "Currencies", colour: "#7b2cbf", items: [
+    { label: "AUD/USD (RBA F11.1)", ref: "rba:F11.1/FXRUSD" },
+    { label: "GBP/USD (BoE)", ref: "boe:XUDLUSS" },
+    { label: "EUR/USD (ECB)", ref: "ecb:EXR/D.USD.EUR.SP00.A" },
+  ] },
 ];
 
 const MEASURES: { id: Measure; label: string }[] = [
@@ -92,37 +101,22 @@ export default function Macro() {
 
   return (
     <StackLayout gap={3}>
-      <Text styleAs="h1" as="h1">Macro</Text>
-      <FlexLayout gap={1} wrap>
-        {PRESETS.map((p) => <Button key={p.ref} disabled={busy} onClick={() => load(p.ref)}>{p.label}</Button>)}
-      </FlexLayout>
-      <Section title="Find any FRED series">
-        <FlexLayout gap={1} align="end" wrap>
-          <FormField><FormFieldLabel>Search FRED (needs your FRED key)</FormFieldLabel><Input value={q} onChange={(e) => setQ((e.target as HTMLInputElement).value)} /></FormField>
-          <Button sentiment="accented" disabled={busy || !q.trim()} onClick={search}>Search</Button>
-          <FormField><FormFieldLabel>Or a series ID, for example PCEPI</FormFieldLabel><Input value={id} onChange={(e) => setId((e.target as HTMLInputElement).value)} /></FormField>
-          <Button disabled={busy || !/^[A-Za-z0-9_.-]{1,40}$/.test(id.trim())} onClick={() => load(`fred:${id.trim().toUpperCase()}`)}>Load</Button>
-        </FlexLayout>
-        {hits && (
-          <table className="data-table">
-            <thead><tr><th>ID</th><th>Title</th><th>Freq</th><th>Units</th><th>Last</th><th></th></tr></thead>
-            <tbody>
-              {hits.map((h) => (
-                <tr key={h.id}>
-                  <td><code>{h.id}</code></td><td>{h.title}{h.sa && h.sa !== "NSA" ? ` (${h.sa})` : ""}</td><td>{h.freq}</td><td>{h.units}</td><td>{h.end}</td>
-                  <td>{h.fresh ? <Button appearance="bordered" disabled={busy} onClick={() => load(`fred:${h.id}`)}>Chart</Button> : <Text color="secondary">Stale, refused</Text>}</td>
-                </tr>
-              ))}
-              {!hits.length && <tr><td colSpan={6}>No series found.</td></tr>}
-            </tbody>
-          </table>
-        )}
+      <PageHeader title="Macro" />
+      <Section title="Choose a series">
+        <div className="picker">
+          {GROUPS.map((g) => (
+            <div className="picker-group" key={g.title} style={{ "--group": g.colour } as React.CSSProperties}>
+              <h3>{g.title}</h3>
+              {g.items.map((p) => <Button key={p.ref} appearance="bordered" aria-pressed={s?.ref === p.ref} disabled={busy} onClick={() => load(p.ref)}>{p.label}</Button>)}
+            </div>
+          ))}
+        </div>
       </Section>
       <ErrorBanner message={err} />
       {s && option && (
-        <Section title={s.ref}>
+        <Section title={GROUPS.flatMap((g) => g.items).find((p) => p.ref === s.ref)?.label ?? s.title}>
           <FlexLayout gap={1} wrap>
-            {MEASURES.map((m) => <Button key={m.id} appearance={measure === m.id ? "solid" : "bordered"} onClick={() => setMeasure(m.id)}>{m.label}</Button>)}
+            {MEASURES.map((m) => <Button key={m.id} appearance="bordered" aria-pressed={measure === m.id} onClick={() => setMeasure(m.id)}>{m.label}</Button>)}
           </FlexLayout>
           {measure === "yoy" && shown && !shown.length && <Text color="secondary">Year on year needs a known frequency. This series does not report one.</Text>}
           <EChart option={option} />
@@ -132,6 +126,28 @@ export default function Macro() {
           {b && <SeriesMeta s={b} />}
         </Section>
       )}
+      <Section title="Find any FRED series">
+        <FlexLayout gap={1} align="end" wrap>
+          <FormField><FormFieldLabel>Search FRED (needs your FRED key)</FormFieldLabel><Input value={q} onChange={(e) => setQ((e.target as HTMLInputElement).value)} /></FormField>
+          <Button sentiment="accented" disabled={busy || !q.trim()} onClick={search}>Search</Button>
+          <FormField><FormFieldLabel>Or a series ID, for example PCEPI</FormFieldLabel><Input value={id} onChange={(e) => setId((e.target as HTMLInputElement).value)} /></FormField>
+          <Button disabled={busy || !/^[A-Za-z0-9_.-]{1,40}$/.test(id.trim())} onClick={() => load(`fred:${id.trim().toUpperCase()}`)}>Load</Button>
+        </FlexLayout>
+        {hits && (
+          <div className="table-wrap"><table className="data-table">
+            <thead><tr><th>ID</th><th>Title</th><th>Freq</th><th>Units</th><th>Last</th><th></th></tr></thead>
+            <tbody>
+              {hits.map((h) => (
+                <tr key={h.id}>
+                  <td><code>{h.id}</code></td><td>{h.title}{h.sa && h.sa !== "NSA" ? ` (${h.sa})` : ""}</td><td>{h.freq}</td><td>{h.units}</td><td>{fmtDate(h.end)}</td>
+                  <td>{h.fresh ? <Button appearance="bordered" disabled={busy} onClick={() => load(`fred:${h.id}`)}>Chart</Button> : <Text color="secondary">Stale, refused</Text>}</td>
+                </tr>
+              ))}
+              {!hits.length && <tr><td colSpan={6}>No series found.</td></tr>}
+            </tbody>
+          </table></div>
+        )}
+      </Section>
     </StackLayout>
   );
 }

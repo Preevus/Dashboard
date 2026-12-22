@@ -4,7 +4,7 @@ import { Button, FlexLayout, FormField, FormFieldLabel, Input, StackLayout, Text
 import type { EChartsOption } from "echarts";
 import { EChart } from "@/components/EChart";
 import { useVault } from "@/components/Providers";
-import { ErrorBanner, ProvenancePill, Section } from "@/components/ui";
+import { ErrorBanner, ProvenancePill, Section, PageHeader } from "@/components/ui";
 import { serviceFetch } from "@/lib/client-fetch";
 import { alignReturns } from "@/lib/returns";
 import { barsChain, withFailover, type Provenance } from "@/lib/router";
@@ -52,13 +52,14 @@ export default function Optimiser() {
 
   return (
     <StackLayout gap={3}>
-      <Text styleAs="h1" as="h1">Optimiser</Text>
-      <Text color="secondary">Prices come through the failover chain with your keys, then only a returns matrix goes to the Riskfolio service. The service never sees your keys. Needs OPTIMISER_URL and SERVICE_TOKEN on the server. Historical optimisation is a model output, not advice.</Text>
+      <PageHeader title="Optimiser">
+        Prices come through the failover chain with your keys, then only a returns matrix goes to the Riskfolio service. The service never sees your keys. Needs OPTIMISER_URL and SERVICE_TOKEN on the server. Historical optimisation is a model output, not advice.
+      </PageHeader>
       <FlexLayout gap={1} align="end" wrap>
-        <FormField><FormFieldLabel>Symbols (2 to 10)</FormFieldLabel><Input value={symbols} onChange={(e) => setSymbols((e.target as HTMLInputElement).value)} /></FormField>
+        <FormField className="wide"><FormFieldLabel>Symbols (2 to 10)</FormFieldLabel><Input value={symbols} onChange={(e) => setSymbols((e.target as HTMLInputElement).value)} /></FormField>
         <FormField><FormFieldLabel>Max weight (Classic)</FormFieldLabel><Input value={maxW} onChange={(e) => setMaxW((e.target as HTMLInputElement).value)} /></FormField>
-        <Button appearance={model === "Classic" ? "solid" : "bordered"} onClick={() => setModel("Classic")}>Max Sharpe</Button>
-        <Button appearance={model === "HRP" ? "solid" : "bordered"} onClick={() => setModel("HRP")}>Hierarchical risk parity</Button>
+        <Button appearance="bordered" aria-pressed={model === "Classic"} onClick={() => setModel("Classic")}>Max Sharpe</Button>
+        <Button appearance="bordered" aria-pressed={model === "HRP"} onClick={() => setModel("HRP")}>Hierarchical risk parity</Button>
         <Button sentiment="accented" onClick={run} disabled={busy}>Optimise</Button>
       </FlexLayout>
       <ErrorBanner message={err} />

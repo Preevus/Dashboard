@@ -1,10 +1,10 @@
 "use client";
 import { useMemo, useState } from "react";
-import { Button, FlexLayout, FormField, FormFieldLabel, Input, StackLayout, Text } from "@salt-ds/core";
+import { Button, FlexLayout, FormField, FormFieldLabel, Input, StackLayout } from "@salt-ds/core";
 import type { EChartsOption } from "echarts";
 import { EChart } from "@/components/EChart";
 import { useVault } from "@/components/Providers";
-import { ErrorBanner, Section, SeriesMeta } from "@/components/ui";
+import { ErrorBanner, Section, SeriesMeta, PageHeader } from "@/components/ui";
 import { proxyFetch } from "@/lib/client-fetch";
 import type { Series } from "@/lib/series";
 
@@ -33,8 +33,9 @@ export default function MarketStructure() {
 
   return (
     <StackLayout gap={3}>
-      <Text styleAs="h1" as="h1">Market structure</Text>
-      <Text color="secondary">FINRA short sale volume and short interest. Needs your FINRA credential (CLIENT_ID:CLIENT_SECRET) in the vault. FINRA terms limit use to non-commercial personal or professional purposes, with FINRA credited.</Text>
+      <PageHeader title="Market structure">
+        FINRA short sale volume and short interest. Needs your FINRA credential (CLIENT_ID:CLIENT_SECRET) in the vault. FINRA terms limit use to non-commercial personal or professional purposes, with FINRA credited.
+      </PageHeader>
       <FlexLayout gap={1} align="end" wrap>
         <FormField><FormFieldLabel>Symbol</FormFieldLabel><Input value={symbol} onChange={(e) => setSymbol((e.target as HTMLInputElement).value)} /></FormField>
         {MEASURES.map((m) => <Button key={m.label} onClick={() => load(m.ref(symbol.trim().toUpperCase()))} disabled={!symbol.trim()}>{m.label}</Button>)}

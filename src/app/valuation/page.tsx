@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { Button, FlexLayout, FormField, FormFieldLabel, Input, StackLayout, Text } from "@salt-ds/core";
-import { ErrorBanner, Section } from "@/components/ui";
+import { ErrorBanner, Section, PageHeader } from "@/components/ui";
 import { dcf } from "@/lib/analytics";
 import { proxyFetch } from "@/lib/client-fetch";
 import type { Series } from "@/lib/series";
@@ -62,8 +62,9 @@ export default function Valuation() {
 
   return (
     <StackLayout gap={3}>
-      <Text styleAs="h1" as="h1">Discounted cash flow</Text>
-      <Text color="secondary">Starting figures come from SEC filings. Every input is editable. The result depends heavily on your growth and discount rate assumptions, and is not advice.</Text>
+      <PageHeader title="Discounted cash flow">
+        Starting figures come from SEC filings. Every input is editable. The result depends heavily on your growth and discount rate assumptions, and is not advice.
+      </PageHeader>
       <FlexLayout gap={1} align="end">
         <FormField><FormFieldLabel>US ticker</FormFieldLabel><Input value={ticker} onChange={(e) => setTicker(val(e))} /></FormField>
         <Button sentiment="accented" onClick={prefill} disabled={busy || !ticker.trim()}>{busy ? "Reading filings" : "Load from SEC"}</Button>
@@ -78,10 +79,10 @@ export default function Valuation() {
       {result && (
         <Section title={`Value per share ${result.perShare.toFixed(2)}`}>
           <Text>Forecast cash flows {result.pvFlows.toFixed(0)}m, terminal value {result.pvTerminal.toFixed(0)}m, equity {result.equity.toFixed(0)}m (present values).</Text>
-          <table className="data-table">
+          <div className="table-wrap"><table className="data-table">
             <thead><tr><th>Discount rate / terminal growth</th>{grid[1].row.map((c) => <th key={c.g} className="num">{(c.g * 100).toFixed(1)}%</th>)}</tr></thead>
             <tbody>{grid.map((g) => <tr key={g.r}><th>{(g.r * 100).toFixed(1)}%</th>{g.row.map((c) => <td key={c.g} className="num">{c.v == null ? "n/a" : c.v.toFixed(2)}</td>)}</tr>)}</tbody>
-          </table>
+          </table></div>
         </Section>
       )}
     </StackLayout>

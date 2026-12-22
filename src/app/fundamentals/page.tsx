@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Button, FlexLayout, FormField, FormFieldLabel, Input, StackLayout, Text } from "@salt-ds/core";
 import { useVault } from "@/components/Providers";
-import { ErrorBanner, Section } from "@/components/ui";
+import { ErrorBanner, Section, PageHeader } from "@/components/ui";
 import { proxyFetch, proxyPost } from "@/lib/client-fetch";
 import { finimpulseTargets, type Targets } from "@/lib/transform";
 import { guarded } from "@/lib/quota";
@@ -70,7 +70,7 @@ export default function Fundamentals() {
 
   return (
     <StackLayout gap={3}>
-      <Text styleAs="h1" as="h1">Fundamentals</Text>
+      <PageHeader title="Fundamentals" />
       <FlexLayout gap={1} align="end">
         <FormField><FormFieldLabel>Symbol</FormFieldLabel><Input value={symbol} onChange={(e) => setSymbol((e.target as HTMLInputElement).value)} /></FormField>
         <Button sentiment="accented" onClick={load}>Load overview</Button>
@@ -80,17 +80,17 @@ export default function Fundamentals() {
       {loadingTargets && <Text role="status">Loading price targets</Text>}
       {targets.length > 0 && (
         <Section title="Analyst price targets">
-          <table className="data-table">
+          <div className="table-wrap"><table className="data-table">
             <thead><tr><th>Source</th><th className="num">Low</th><th className="num">Mean</th><th className="num">Median</th><th className="num">High</th><th>Note</th></tr></thead>
             <tbody>{targets.map((r) => <tr key={r.source}><td>{r.source}</td><td className="num">{r.t?.low?.toFixed(2)}</td><td className="num">{r.t?.mean?.toFixed(2)}</td><td className="num">{r.t?.median?.toFixed(2)}</td><td className="num">{r.t?.high?.toFixed(2)}</td><td>{r.note}</td></tr>)}</tbody>
-          </table>
+          </table></div>
         </Section>
       )}
       {data && (
         <Section title={`${data.Symbol} company overview (Alpha Vantage)`}>
-          <table className="data-table"><tbody>
+          <div className="table-wrap"><table className="data-table"><tbody>
             {FIELDS.map(([label, k]) => <tr key={k}><th>{label}</th><td>{data[k]}</td></tr>)}
-          </tbody></table>
+          </tbody></table></div>
         </Section>
       )}
     </StackLayout>

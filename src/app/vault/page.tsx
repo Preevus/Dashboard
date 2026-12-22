@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Button, FlexLayout, FormField, FormFieldLabel, Input, StackLayout, Text } from "@salt-ds/core";
 import { useVault } from "@/components/Providers";
-import { ErrorBanner, Section } from "@/components/ui";
+import { ErrorBanner, Section, PageHeader } from "@/components/ui";
 import { PROVIDERS } from "@/lib/providers";
 
 const keyed = Object.values(PROVIDERS).filter((p) => p.enabled && p.auth !== "none");
@@ -21,8 +21,9 @@ export default function VaultPage() {
 
   return (
     <StackLayout gap={3}>
-      <Text styleAs="h1" as="h1">Vault</Text>
-      <Text color="secondary">Your provider keys are encrypted in this browser with AES-GCM, using a key derived from your passphrase with PBKDF2 (310,000 iterations). Keys reach the proxy per request in a header and are never stored or logged on the server. Forget the passphrase and the vault cannot be recovered.</Text>
+      <PageHeader title="Vault">
+        Your provider keys are encrypted in this browser with AES-GCM, using a key derived from your passphrase with PBKDF2 (310,000 iterations). Keys reach the proxy per request in a header and are never stored or logged on the server. Forget the passphrase and the vault cannot be recovered.
+      </PageHeader>
       <ErrorBanner message={err} />
       {msg && <Text>{msg}</Text>}
       <Section title={v.hasVault ? (v.unlocked ? "Vault unlocked" : "Unlock vault") : "Create vault"}>
@@ -40,7 +41,7 @@ export default function VaultPage() {
       {v.unlocked && (
         <Section title="Provider keys">
           {keyed.map((p) => (
-            <FormField key={p.id}>
+            <FormField key={p.id} className="wide">
               <FormFieldLabel>{p.label}{v.keys[p.id] ? " (saved)" : ""}</FormFieldLabel>
               <Input inputProps={{ type: "password", autoComplete: "off" }} placeholder={p.keyHelp} value={draft[p.id] ?? ""} onChange={(e) => setDraft((d) => ({ ...d, [p.id]: (e.target as HTMLInputElement).value }))} />
             </FormField>

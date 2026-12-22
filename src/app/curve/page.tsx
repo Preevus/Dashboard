@@ -3,9 +3,10 @@ import { useEffect, useMemo, useState } from "react";
 import { FlexLayout, FormField, FormFieldLabel, Input, StackLayout, Text } from "@salt-ds/core";
 import type { EChartsOption } from "echarts";
 import { EChart } from "@/components/EChart";
-import { ErrorBanner, Section } from "@/components/ui";
+import { ErrorBanner, Section, PageHeader } from "@/components/ui";
 import { CURVES, parseCurveCsv } from "@/lib/adapters/ust";
 import { priceOffCurve, type CurvePoint } from "@/lib/analytics";
+import { fmtDate } from "@/lib/format";
 import { todayAEST } from "@/lib/freshness";
 
 type Row = { date: string; v: Record<string, number> };
@@ -46,7 +47,7 @@ export default function YieldCurve() {
     curve: {
       tooltip: { trigger: "axis" }, legend: { top: 0 }, grid: { left: 48, right: 16, top: 40, bottom: 32 },
       xAxis: { type: "category", data: TENORS.map(([k]) => k.replace("_", " ")) }, yAxis: { type: "value", scale: true, name: "%" },
-      series: marks.map((r) => ({ name: r.date, type: "line" as const, data: TENORS.map(([k]) => r.v[k] ?? null) })),
+      series: marks.map((r) => ({ name: fmtDate(r.date), type: "line" as const, data: TENORS.map(([k]) => r.v[k] ?? null) })),
     } as EChartsOption,
     spread: {
       tooltip: { trigger: "axis" }, legend: { top: 0 }, grid: { left: 48, right: 16, top: 40, bottom: 32 },
@@ -65,15 +66,16 @@ export default function YieldCurve() {
 
   return (
     <StackLayout gap={3}>
-      <Text styleAs="h1" as="h1">Yield curve</Text>
-      <Text color="secondary">US Treasury daily par yields, straight from home.treasury.gov.</Text>
+      <PageHeader title="Yield curve">
+        US Treasury daily par yields, straight from home.treasury.gov.
+      </PageHeader>
       <ErrorBanner message={err} />
       {!rows.length && !err && <Text>Loading two years of curves</Text>}
       {charts && latest && (
         <>
           <Section title="Curve today, about a month ago and about a year ago"><EChart option={charts.curve} /></Section>
           <Section title="Spreads in basis points"><EChart option={charts.spread} /></Section>
-          <Section title={`Price a bond off the ${latest.date} curve`}>
+          <Section title={`Price a bond off the ${fmtDate(latest.date)} curve`}>
             <FlexLayout gap={1} wrap align="end">
               <FormField><FormFieldLabel>Coupon % a year</FormFieldLabel><Input value={coupon} onChange={(e) => setCoupon(val(e))} /></FormField>
               <FormField><FormFieldLabel>Years (0.5 to 30)</FormFieldLabel><Input value={years} onChange={(e) => setYears(val(e))} /></FormField>

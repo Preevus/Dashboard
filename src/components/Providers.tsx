@@ -43,7 +43,7 @@ export function Providers({ children }: { children: ReactNode }) {
   }), [hasVault, unlocked, keys, save]);
 
   return (
-    <SaltProviderNext mode="light" density="medium" accent="teal" corner="rounded">
+    <SaltProviderNext mode="light" density="low" accent="teal" corner="rounded">
       <Ctx.Provider value={value}>{children}</Ctx.Provider>
     </SaltProviderNext>
   );

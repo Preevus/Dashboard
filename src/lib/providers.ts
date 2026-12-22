@@ -50,7 +50,7 @@ export const PROVIDERS: Record<string, Provider> = {
   cboe: {
     ttl: 15, id: "cboe", label: "CBOE delayed quotes", hosts: ["cdn.cboe.com", "cdn-api.cboe.com"], base: "https://cdn.cboe.com",
     auth: "none", healthPath: "/api/global/delayed_quotes/options/SPY.json", enabled: true,
-    note: "cdn.cboe.com redirects to cdn-api.cboe.com (seen live on 2026-12-21 AEST), so both hosts are allowed.",
+    note: "Delayed option quotes.",
   },
   massive: {
     ttl: 300, id: "massive", label: "Massive", hosts: ["api.massive.com"], base: "https://api.massive.com",
@@ -84,7 +84,7 @@ export const PROVIDERS: Record<string, Provider> = {
   boe: {
     ttl: 21600, id: "boe", label: "Bank of England IADB", hosts: ["www.bankofengland.co.uk"], base: "https://www.bankofengland.co.uk",
     auth: "none", healthPath: "/boeapps/database/_iadb-fromshowcolumns.asp?csv.x=yes&Datefrom=01/Jan/2026&Dateto=now&SeriesCodes=IUDBEDR&CSVF=TN&UsingCodes=Y&VPD=Y&VFD=N", enabled: true, adapter: "boe",
-    note: "Keyless. Statistical Interactive Database CSV. The endpoint pattern follows public client libraries and could not be tested from the build sandbox.",
+    note: "Keyless. Statistical Interactive Database CSV.",
   },
   eodhd: {
     ttl: 0, id: "eodhd", label: "EODHD", hosts: ["eodhd.com"], base: "https://eodhd.com/api",

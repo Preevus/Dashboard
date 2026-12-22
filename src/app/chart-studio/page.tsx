@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { Button, FlexLayout, FormField, FormFieldLabel, Input, StackLayout, Text } from "@salt-ds/core";
 import { LWChart } from "@/components/LWChart";
 import { useVault } from "@/components/Providers";
-import { ErrorBanner, ProvenancePill, Section, VerifyPill } from "@/components/ui";
+import { ErrorBanner, ProvenancePill, Section, VerifyPill, PageHeader } from "@/components/ui";
 import { barsChain, checkBars, checkQuotes, collectTwo, quoteChain, type Provenance, type Quote } from "@/lib/router";
 import type { Check } from "@/lib/verify";
 import { sma, toLine, type Bar } from "@/lib/transform";
@@ -40,14 +40,14 @@ export default function ChartStudio() {
 
   return (
     <StackLayout gap={3}>
-      <Text styleAs="h1" as="h1">Chart studio</Text>
+      <PageHeader title="Chart studio" />
       <FlexLayout gap={1} align="end">
         <FormField><FormFieldLabel>Symbol</FormFieldLabel><Input value={symbol} onChange={(e) => setSymbol((e.target as HTMLInputElement).value)} /></FormField>
         <Button sentiment="accented" onClick={load} disabled={busy || !symbol.trim()}>Load daily bars</Button>
       </FlexLayout>
       <ErrorBanner message={err} />
       <Section title={`${symbol.toUpperCase()}${quote ? `, last ${quote.price} (${quote.changePct.toFixed(2)}%)` : ""}`}>
-        {bars.length ? <LWChart bars={bars} overlay={overlay} /> : <Text color="secondary">Load a symbol to draw candles with a 20 day moving average. Each load asks two sources and compares them. Order: Massive, Alpha Vantage, FinImpulse, then yfinance if the service is configured. Free tiers only, with a local quota guard.</Text>}
+        {bars.length ? <LWChart bars={bars} overlay={overlay} /> : <div className="empty">Press <strong>Load daily bars</strong> to see candles with a 20 day moving average, checked against a second source. Needs a free Massive, Alpha Vantage or FinImpulse key in the Vault.</div>}
         <ProvenancePill p={barsProv} />
         <ProvenancePill p={quoteProv} />
         <VerifyPill c={barsCheck} />

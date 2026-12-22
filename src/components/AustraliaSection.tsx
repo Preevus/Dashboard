@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { Button, Card, Text } from "@salt-ds/core";
 import type { EChartsOption } from "echarts";
 import { EChart } from "@/components/EChart";
-import { MeasureTable, word } from "@/components/MeasureTable";
+import { MeasureTable, tone, word } from "@/components/MeasureTable";
 import { ErrorBanner, Section } from "@/components/ui";
 import { proxyFetch } from "@/lib/client-fetch";
 import { AU_INDICATORS, composite, HISTORY_START, prepare, scoreIndicator, type Obs, type Scored } from "@/lib/consumer";
@@ -39,15 +39,15 @@ export function AustraliaSection() {
 
   return (
     <>
-      <Text styleAs="h2" as="h2">Australia</Text>
+      <h2 className="group-title">Australia</h2>
       <Text color="secondary">The same 0 to 100 method on RBA statistical tables, mostly quarterly. No key needed. Arrears rates are published by APRA and are not included.</Text>
       <div><Button sentiment="accented" onClick={load} disabled={busy}>{busy ? "Loading RBA tables" : "Calculate Australian score"}</Button></div>
       <ErrorBanner message={failed.length ? `Some data did not load, so the score leaves those measures out. ${failed.join("; ")}` : null} />
       {c.credit != null && (
         <>
           <div className="tiles">
-            <Card><Text color="secondary">Australia</Text><div className="big">{c.credit.toFixed(0)}</div><Text>{word(c.credit)}</Text></Card>
-            {c.groups.map((g) => <Card key={g.group}><Text color="secondary">{g.group}</Text><div className="big">{g.score.toFixed(0)}</div><Text>{word(g.score)}</Text></Card>)}
+            <Card className={`tile ${tone(c.credit)}`}><Text color="secondary">Australia</Text><div className="big">{c.credit.toFixed(0)}</div><Text>{word(c.credit)}</Text></Card>
+            {c.groups.map((g) => <Card key={g.group} className={`tile ${tone(g.score)}`}><Text color="secondary">{g.group}</Text><div className="big">{g.score.toFixed(0)}</div><Text>{word(g.score)}</Text></Card>)}
           </div>
           <Section title="Australian measures">
             <MeasureTable scored={scored} onPick={setPick} />

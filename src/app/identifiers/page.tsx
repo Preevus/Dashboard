@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Button, FlexLayout, FormField, FormFieldLabel, Input, StackLayout, Text } from "@salt-ds/core";
 import { useVault } from "@/components/Providers";
-import { ErrorBanner, Section } from "@/components/ui";
+import { ErrorBanner, Section, PageHeader } from "@/components/ui";
 import { proxyPost } from "@/lib/client-fetch";
 import { figiRows, type FigiRow } from "@/lib/figi";
 
@@ -30,11 +30,12 @@ export default function Identifiers() {
 
   return (
     <StackLayout gap={3}>
-      <Text styleAs="h1" as="h1">Identifiers (OpenFIGI)</Text>
-      <Text color="secondary">Map a ticker, ISIN, CUSIP or SEDOL to its FIGI and listing details. Works without a key at a lower rate limit.</Text>
+      <PageHeader title="Identifiers (OpenFIGI)">
+        Map a ticker, ISIN, CUSIP or SEDOL to its FIGI and listing details. Works without a key at a lower rate limit.
+      </PageHeader>
       <FlexLayout gap={1} wrap align="end">
         <FormField><FormFieldLabel>ID type</FormFieldLabel>
-          <select value={idType} onChange={(e) => setIdType(e.target.value)} style={{ height: 32 }}>{TYPES.map((t) => <option key={t}>{t}</option>)}</select>
+          <select className="select" aria-label="ID type" value={idType} onChange={(e) => setIdType(e.target.value)}>{TYPES.map((t) => <option key={t}>{t}</option>)}</select>
         </FormField>
         <FormField><FormFieldLabel>Value</FormFieldLabel><Input value={value} onChange={(e) => setValue((e.target as HTMLInputElement).value)} /></FormField>
         {idType === "TICKER" && <FormField><FormFieldLabel>Exchange code</FormFieldLabel><Input value={exch} onChange={(e) => setExch((e.target as HTMLInputElement).value)} /></FormField>}
@@ -44,10 +45,10 @@ export default function Identifiers() {
       {note && <Text color="secondary">{note}</Text>}
       {rows && rows.length > 0 && (
         <Section title="Matches">
-          <table className="data-table">
+          <div className="table-wrap"><table className="data-table">
             <thead><tr><th>FIGI</th><th>Name</th><th>Ticker</th><th>Exchange</th><th>Type</th><th>Sector</th><th>Composite FIGI</th></tr></thead>
             <tbody>{rows.map((r) => <tr key={r.figi}><td><code>{r.figi}</code></td><td>{r.name}</td><td>{r.ticker}</td><td>{r.exchCode}</td><td>{r.securityType}</td><td>{r.marketSector}</td><td><code>{r.compositeFIGI}</code></td></tr>)}</tbody>
-          </table>
+          </table></div>
         </Section>
       )}
     </StackLayout>

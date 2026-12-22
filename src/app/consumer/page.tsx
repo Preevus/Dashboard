@@ -4,9 +4,9 @@ import { Button, Card, StackLayout, Text } from "@salt-ds/core";
 import type { EChartsOption } from "echarts";
 import { EChart } from "@/components/EChart";
 import { useVault } from "@/components/Providers";
-import { ErrorBanner, Section } from "@/components/ui";
+import { ErrorBanner, Section, PageHeader } from "@/components/ui";
 import { AustraliaSection } from "@/components/AustraliaSection";
-import { MeasureTable, word } from "@/components/MeasureTable";
+import { MeasureTable, tone, word } from "@/components/MeasureTable";
 import { TaylorSection } from "@/components/TaylorSection";
 import { composite, fredIds, HISTORY_START, INDICATORS, prepare, scoreIndicator, type Obs, type Scored } from "@/lib/consumer";
 import { fredObservations } from "@/lib/fred-client";
@@ -45,8 +45,8 @@ export default function ConsumerHealth() {
 
   return (
     <StackLayout gap={3}>
-      <Text styleAs="h1" as="h1">Consumer health</Text>
-      <Text styleAs="h2" as="h2">United States</Text>
+      <PageHeader title="Consumer health" />
+      <h2 className="group-title">United States</h2>
       <Text color="secondary">Two scores from 0 to 100 built by this dashboard from FRED data: a monthly fast pulse and a mostly quarterly credit panel. 50 is each measure&apos;s average over the 10 years to that date (less where the series is shorter), and higher is healthier. It is our own model and is not an official index.</Text>
       <div><Button sentiment="accented" onClick={load} disabled={busy}>{busy ? "Loading FRED series" : "Calculate score"}</Button></div>
       <ErrorBanner message={err} />
@@ -54,9 +54,9 @@ export default function ConsumerHealth() {
       {scored.length > 0 && (
         <>
           <div className="tiles">
-            {c.pulse != null && <Card><Text color="secondary">Fast pulse (monthly)</Text><div className="big">{c.pulse.toFixed(0)}</div><Text>{word(c.pulse)}</Text></Card>}
-            {c.credit != null && <Card><Text color="secondary">Credit panel</Text><div className="big">{c.credit.toFixed(0)}</div><Text>{word(c.credit)}</Text></Card>}
-            {c.groups.map((g) => <Card key={g.group}><Text color="secondary">{g.group}</Text><div className="big">{g.score.toFixed(0)}</div><Text>{word(g.score)}</Text></Card>)}
+            {c.pulse != null && <Card className={`tile ${tone(c.pulse)}`}><Text color="secondary">Fast pulse (monthly)</Text><div className="big">{c.pulse.toFixed(0)}</div><Text>{word(c.pulse)}</Text></Card>}
+            {c.credit != null && <Card className={`tile ${tone(c.credit)}`}><Text color="secondary">Credit panel</Text><div className="big">{c.credit.toFixed(0)}</div><Text>{word(c.credit)}</Text></Card>}
+            {c.groups.map((g) => <Card key={g.group} className={`tile ${tone(g.score)}`}><Text color="secondary">{g.group}</Text><div className="big">{g.score.toFixed(0)}</div><Text>{word(g.score)}</Text></Card>)}
           </div>
           <Section title="Measures">
             <MeasureTable scored={scored} onPick={setPick} />

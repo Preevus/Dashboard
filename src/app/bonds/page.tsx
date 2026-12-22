@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
-import { Button, FlexLayout, FormField, FormFieldLabel, Input, StackLayout, Text } from "@salt-ds/core";
-import { ErrorBanner, Section } from "@/components/ui";
+import { Button, FlexLayout, FormField, FormFieldLabel, Input, StackLayout } from "@salt-ds/core";
+import { ErrorBanner, Section, PageHeader } from "@/components/ui";
 import { priceFromYield, risk, yieldFromPrice, type Bond } from "@/lib/bond";
 
 const num = (s: string) => (s.trim() === "" ? NaN : Number(s));
@@ -24,8 +24,10 @@ export default function Bonds() {
 
   return (
     <StackLayout gap={3}>
-      <Text styleAs="h1" as="h1">Bond yield solver</Text>
-      <Text color="secondary">Fixed coupon bond on a coupon date. Yields are nominal annual rates compounded at the payment frequency. Runs in your browser, no source or key needed.</Text>
+      <PageHeader title="Bond yield solver">
+        Fixed coupon bond on a coupon date. Yields are nominal annual rates compounded at the payment frequency. Runs in your browser, no source or key needed.
+      </PageHeader>
+      <div className="split">
       <Section title="Inputs">
         <FlexLayout gap={1} wrap align="end">
           <FormField><FormFieldLabel>Face value</FormFieldLabel><Input value={f.face} onChange={set("face")} /></FormField>
@@ -43,16 +45,17 @@ export default function Bonds() {
       <ErrorBanner message={err} />
       {out && (
         <Section title="Result">
-          <table className="data-table"><tbody>
+          <div className="table-wrap"><table className="data-table"><tbody>
             <tr><th>Yield to maturity</th><td className="num">{(out.y * 100).toFixed(4)}%</td></tr>
             <tr><th>Price</th><td className="num">{out.p.toFixed(4)}</td></tr>
             <tr><th>Macaulay duration</th><td className="num">{out.r.macaulay.toFixed(4)} years</td></tr>
             <tr><th>Modified duration</th><td className="num">{out.r.modified.toFixed(4)}</td></tr>
             <tr><th>Convexity</th><td className="num">{out.r.convexity.toFixed(4)}</td></tr>
             <tr><th>DV01 per face amount</th><td className="num">{out.r.dv01.toFixed(5)}</td></tr>
-          </tbody></table>
+          </tbody></table></div>
         </Section>
       )}
+      </div>
     </StackLayout>
   );
 }

@@ -4,7 +4,7 @@ import { Button, FlexLayout, FormField, FormFieldLabel, Input, StackLayout, Text
 import type { EChartsOption } from "echarts";
 import { EChart } from "@/components/EChart";
 import { useVault } from "@/components/Providers";
-import { ErrorBanner, ProvenancePill, Section } from "@/components/ui";
+import { ErrorBanner, ProvenancePill, Section, PageHeader } from "@/components/ui";
 import { backtest, columns, corr, equity, frontier, portfolioReturns, projectCapped, riskParity, stats } from "@/lib/analytics";
 import { loadReturns, parseSymbols, type PriceSet } from "@/lib/prices";
 
@@ -87,10 +87,11 @@ export default function PortfolioLab() {
 
   return (
     <StackLayout gap={3}>
-      <Text styleAs="h1" as="h1">Portfolio lab</Text>
-      <Text color="secondary">Risk, efficient frontier, risk parity and backtest, calculated in your browser. Long only. Based on past daily prices, so it describes history and is not advice.</Text>
+      <PageHeader title="Portfolio lab">
+        Risk, efficient frontier, risk parity and backtest, calculated in your browser. Long only. Based on past daily prices, so it describes history and is not advice.
+      </PageHeader>
       <FlexLayout gap={1} align="end" wrap>
-        <FormField><FormFieldLabel>Symbols (2 to 10)</FormFieldLabel><Input value={symbols} onChange={(e) => setSymbols(val(e))} /></FormField>
+        <FormField className="wide"><FormFieldLabel>Symbols (2 to 10)</FormFieldLabel><Input value={symbols} onChange={(e) => setSymbols(val(e))} /></FormField>
         <FormField><FormFieldLabel>Your weights %</FormFieldLabel><Input value={weights} onChange={(e) => setWeights(val(e))} /></FormField>
         <FormField><FormFieldLabel>Benchmark</FormFieldLabel><Input value={benchmark} onChange={(e) => setBenchmark(val(e))} /></FormField>
         <FormField><FormFieldLabel>Max weight % (optimised)</FormFieldLabel><Input value={cap} onChange={(e) => setCap(val(e))} /></FormField>
@@ -101,14 +102,14 @@ export default function PortfolioLab() {
       {model && charts && set && (
         <>
           <Section title={`Risk and return, ${set.p.matrix.data.length} daily observations from ${set.p.matrix.dates[0]} to ${set.p.matrix.dates.at(-1)}`}>
-            <table className="data-table">
+            <div className="table-wrap"><table className="data-table">
               <thead><tr><th>Portfolio</th>{model.syms.map((s) => <th key={s} className="num">{s}</th>)}<th className="num">Return</th><th className="num">Volatility</th><th className="num">Sharpe</th><th className="num">Max drawdown</th><th className="num">1 day VaR 95</th><th className="num">1 day CVaR 95</th></tr></thead>
               <tbody>{model.books.map((b) => (
                 <tr key={b.name}><th>{b.name}</th>{b.w.map((w, i) => <td key={i} className="num">{pct(w)}</td>)}
                   <td className="num">{pct(b.s.annualReturn)}</td><td className="num">{pct(b.s.annualVol)}</td><td className="num">{b.s.sharpe?.toFixed(2)}</td>
                   <td className="num">{pct(b.s.maxDrawdown)}</td><td className="num">{pct(b.s.var95)}</td><td className="num">{pct(b.s.cvar95)}</td></tr>
               ))}</tbody>
-            </table>
+            </table></div>
             <Text color="secondary">Return and volatility are annualised. Sharpe uses a zero risk free rate. Risk parity ignores the max weight{model.books.some((b) => b.name === "Risk parity") ? "." : ", and is left out here because one price never moves."}</Text>
           </Section>
           <Section title="Efficient frontier"><EChart option={charts.frontier} /></Section>

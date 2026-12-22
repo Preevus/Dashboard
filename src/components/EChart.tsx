@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef } from "react";
 import type { EChartsOption } from "echarts";
+import { CHART_THEME } from "./charts-theme";
 
 export function EChart({ option }: { option: EChartsOption }) {
   const el = useRef<HTMLDivElement>(null);
@@ -10,7 +11,8 @@ export function EChart({ option }: { option: EChartsOption }) {
     let ro: ResizeObserver | null = null;
     import("echarts").then((e) => {
       if (disposed || !el.current) return;
-      inst = e.init(el.current);
+      e.registerTheme("fin", CHART_THEME);
+      inst = e.init(el.current, "fin");
       inst.setOption(option, true);
       ro = new ResizeObserver(() => inst?.resize());
       ro.observe(el.current);

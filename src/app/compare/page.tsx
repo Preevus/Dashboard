@@ -4,7 +4,7 @@ import { Button, FlexLayout, FormField, FormFieldLabel, Input, StackLayout, Text
 import type { EChartsOption } from "echarts";
 import { EChart } from "@/components/EChart";
 import { useVault } from "@/components/Providers";
-import { ErrorBanner, Section, SeriesMeta } from "@/components/ui";
+import { ErrorBanner, Section, SeriesMeta, PageHeader } from "@/components/ui";
 import { corr, regression, rollingCorr } from "@/lib/analytics";
 import { proxyFetch } from "@/lib/client-fetch";
 import { parseRef } from "@/lib/refs-client";
@@ -64,14 +64,15 @@ export default function Compare() {
 
   return (
     <StackLayout gap={3}>
-      <Text styleAs="h1" as="h1">Compare two series</Text>
-      <Text color="secondary">Monthly averages on shared months. Refs look like ust:nominal/10_yr, rba:F1/FIRMMCRTD, boe:IUDBEDR, ecb:EXR/D.USD.EUR.SP00.A or fred:UNRATE.</Text>
+      <PageHeader title="Compare two series">
+        Monthly averages on shared months. Refs look like ust:nominal/10_yr, rba:F1/FIRMMCRTD, boe:IUDBEDR, ecb:EXR/D.USD.EUR.SP00.A or fred:UNRATE.
+      </PageHeader>
       <FlexLayout gap={1} align="end" wrap>
-        <FormField><FormFieldLabel>Series A (x)</FormFieldLabel><Input value={a} onChange={(e) => setA(val(e))} /></FormField>
-        <FormField><FormFieldLabel>Series B (y)</FormFieldLabel><Input value={b} onChange={(e) => setB(val(e))} /></FormField>
+        <FormField className="wide"><FormFieldLabel>Series A (x)</FormFieldLabel><Input value={a} onChange={(e) => setA(val(e))} /></FormField>
+        <FormField className="wide"><FormFieldLabel>Series B (y)</FormFieldLabel><Input value={b} onChange={(e) => setB(val(e))} /></FormField>
         <Button sentiment="accented" onClick={run} disabled={busy}>Compare</Button>
-        <Button appearance={changes ? "solid" : "bordered"} onClick={() => setChanges(true)}>Monthly changes</Button>
-        <Button appearance={changes ? "bordered" : "solid"} onClick={() => setChanges(false)}>Levels</Button>
+        <Button appearance="bordered" aria-pressed={changes} onClick={() => setChanges(true)}>Monthly changes</Button>
+        <Button appearance="bordered" aria-pressed={!changes} onClick={() => setChanges(false)}>Levels</Button>
       </FlexLayout>
       <ErrorBanner message={err} />
       {out && m && charts && (
