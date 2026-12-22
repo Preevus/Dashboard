@@ -3,7 +3,7 @@
  * Earlier values are scored on today's scale (the latest 10 year average and spread), so a score only moves when the figure itself moves.
  */
 import { mean } from "./analytics";
-import type { Obs, Scored } from "./consumer";
+import type { Indicator, Obs, Scored } from "./consumer";
 
 export type Move = "better" | "worse" | "steady";
 export type Back = 3 | 12;
@@ -32,6 +32,8 @@ export const INFO: Record<string, [name: string, unit?: Unit, decimals?: number]
   GGDPECCVPSHY: ["Real spending growth"], GCPIAGYP: ["Inflation"], GCPIOCPMTMYP: ["Underlying inflation (trimmed mean)"], FILRHLBVS: ["Standard variable mortgage rate", "%", 2], FILRPLRCCS: ["Credit card interest rate", "%", 2],
   BHFDDIT: ["Household debt", "of income", 0], BHFDA: ["Household debt against assets"], LPHTICRI: ["Income going to home loan interest"], LPHTSPRI: ["Income going to home loan repayments"],
   LPHTEXRI: ["Extra paid into home loans, share of income"], BHFADIFA: ["Household financial assets", "of income", 0], CARDSHARE: ["Card balances being charged interest"], DGFACOP12: ["Personal credit growth"],
+  VIXCLS: ["VIX", "index", 2], BAMLH0A0HYM2: ["High yield bond spread", "%", 2], BAA10Y: ["Baa corporate bond spread", "%", 2], AAA10Y: ["Aaa corporate bond spread", "%", 2], STLFSI4: ["Financial stress index", "index", 2],
+  DRTSCILM: ["Banks tightening business loans (net)"], SUBLPDRCSC: ["Banks tightening construction loans (net)"], SUBLPDRCSM: ["Banks tightening apartment loans (net)"],
   GLFSURSA: ["Unemployment"], GLFSEPTSYP: ["Jobs growth over the year"], GLFOSVTLF: ["Job vacancies, share of workforce"],
 };
 export const nameOf = (s: Scored) => INFO[s.ind.id]?.[0] ?? s.ind.label;
@@ -58,14 +60,15 @@ const month = (d: string) => Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7)) 
 const SLACK = { D: 1, W: 1, M: 2, Q: 3 } as const;
 
 /** The value `back` months before the measure's own latest date, or null when the series has a gap there. */
-export function valueAt(s: Scored, back: number): Obs | null {
-  const last = s.series[s.series.length - 1], want = month(last.date) - back;
+export const valueAt = (s: Scored, back: number): Obs | null => earlier(s.series, back, s.ind.freq);
+export function earlier(series: Obs[], back: number, freq: Indicator["freq"]): Obs | null {
+  const last = series[series.length - 1], want = month(last.date) - back;
   if (back === 0) return last;
-  const byDay = s.ind.freq === "W" || s.ind.freq === "D";
+  const byDay = freq === "W" || freq === "D";
   const day = `${Math.floor(want / 12)}-${String((want % 12) + 1).padStart(2, "0")}${last.date.slice(7)}`;
-  for (let i = s.series.length - 1; i >= 0; i--) {
-    const p = s.series[i];
-    if (byDay ? p.date <= day : month(p.date) <= want) return want - month(p.date) <= SLACK[s.ind.freq] ? p : null;
+  for (let i = series.length - 1; i >= 0; i--) {
+    const p = series[i];
+    if (byDay ? p.date <= day : month(p.date) <= want) return want - month(p.date) <= SLACK[freq] ? p : null;
   }
   return null;
 }
@@ -99,6 +102,9 @@ export const areas = (scored: Scored[], back: Back): Area[] =>
   [...new Set(scored.map((s) => s.ind.group))].map((g) => area(g, scored.filter((s) => s.ind.group === g), back));
 
 export const level = (n: number) => (n >= 60 ? "healthier than average" : n >= 40 ? "near average" : "weaker than average");
+/** How a page describes its scale. */
+export interface Wording { level: (n: number) => string; right: string; higher: string; lower: string }
+export const HEALTH: Wording = { level, right: "Further right is healthier", higher: "Higher is healthier.", lower: "Lower is healthier." };
 export const moving = (m: Move | null) => (m ? MOVE_TEXT[m].toLowerCase() : "no earlier figure");
 
 export interface Fact { name: string; now: string; was: string; move: Move | null }
@@ -107,7 +113,7 @@ export function fact(v: MeasureView): Fact {
   return { name: nameOf(v.s), now, was: !was ? "" : was === now ? "unchanged" : `was ${was}`, move: v.move };
 }
 
-export interface Takeaway { label: string; title: string; text?: string; facts?: Fact[]; tone: "good" | "mid" | "weak" }
+export interface Takeaway { label: string; title: string; text?: string; facts?: Fact[]; tone: "good" | "mid" | "weak" | "info" }
 const toneOf = (n: number) => (n >= 60 ? "good" : n >= 40 ? "mid" : "weak") as Takeaway["tone"];
 
 /** The biggest moves one way, at most one from each group so one theme cannot fill the list. */
@@ -117,14 +123,20 @@ export function movers(all: Area[], move: Move, n = 3): MeasureView[] {
     .filter((v) => !seen.has(v.s.ind.group) && seen.add(v.s.ind.group)).slice(0, n);
 }
 
-export function takeaways(all: Area[], back: Back): Takeaway[] {
-  if (!all.length) return [];
-  const ranked = [...all].sort((a, b) => a.score - b.score), low = ranked[0], high = ranked[ranked.length - 1], when = back === 12 ? "year" : "3 months";
-  const out: Takeaway[] = [{ label: "Weakest area", title: `${low.name}: ${level(low.score)}, ${moving(low.move)}`, facts: low.items.slice(0, 3).map(fact), tone: toneOf(low.score) }];
-  if (high !== low) out.push({ label: "Strongest area", title: `${high.name}: ${level(high.score)}, ${moving(high.move)}`, facts: high.items.slice(-3).reverse().map(fact), tone: toneOf(high.score) });
-  const worse = movers(all, "worse"), better = movers(all, "better");
+export function moverCards(all: Area[], back: Back): Takeaway[] {
+  const worse = movers(all, "worse"), better = movers(all, "better"), when = back === 12 ? "year" : "3 months";
+  const out: Takeaway[] = [];
   out.push({ label: `Worsened most over the past ${when}`, title: worse.length ? nameOf(worse[0].s) : "Nothing clearly worse", ...(worse.length ? { facts: worse.map(fact) } : { text: "No measure moved far enough to count." }), tone: worse.length ? "weak" : "mid" });
   out.push({ label: `Improved most over the past ${when}`, title: better.length ? nameOf(better[0].s) : "Nothing clearly better", ...(better.length ? { facts: better.map(fact) } : { text: "No measure moved far enough to count." }), tone: better.length ? "good" : "mid" });
+  return out;
+}
+
+export function takeaways(all: Area[], back: Back): Takeaway[] {
+  if (!all.length) return [];
+  const ranked = [...all].sort((a, b) => a.score - b.score), low = ranked[0], high = ranked[ranked.length - 1];
+  const out: Takeaway[] = [{ label: "Weakest area", title: `${low.name}: ${level(low.score)}, ${moving(low.move)}`, facts: low.items.slice(0, 3).map(fact), tone: toneOf(low.score) }];
+  if (high !== low) out.push({ label: "Strongest area", title: `${high.name}: ${level(high.score)}, ${moving(high.move)}`, facts: high.items.slice(-3).reverse().map(fact), tone: toneOf(high.score) });
+  out.push(...moverCards(all, back));
   const lead = all.flatMap((a) => a.items).filter((v) => v.s.ind.signal === "Leading" && v.move), up = lead.filter((v) => v.move === "better").length, down = lead.filter((v) => v.move === "worse").length;
   if (lead.length) {
     const gap = up - down, lean = Math.abs(gap) < Math.max(2, lead.length * 0.15) ? 0 : gap;
@@ -138,5 +150,7 @@ export const ABOUT: Record<string, string> = {
   "Costs and borrowing": "Prices, mortgage rates and reliance on cards", "Delinquency and losses": "Loans already late or written off", "Early stress": "People just starting to fall behind",
   "Debt burden and pricing": "How much debt costs to carry", Wealth: "What households own against what they earn", "Credit conditions": "How willing banks are to lend",
   "Savings and income": "What people earn, save and spend after inflation", "Costs and rates": "Prices and borrowing rates", "Debt burden": "How much debt households carry",
+  Volatility: "How big a swing traders expect in shares", "Credit spreads": "The extra yield lenders want for taking risk", "Financial conditions": "How easily money moves through markets",
+  "Bank lending": "Whether banks are making loans harder to get", "Consumer mood": "How confident the public feels",
   "Buffers and wealth": "Savings and assets to fall back on", "Credit use": "Reliance on cards and personal loans", Labour: "Whether work is easy to find and keep",
 };

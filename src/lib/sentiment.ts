@@ -1,5 +1,6 @@
 /** Market sentiment: what is measured and how it is worked out. Our own model, from free public sources. */
-import type { Indicator, Obs } from "./consumer";
+import type { Indicator, Obs, Scored } from "./consumer";
+import { earlier, fact, view, type Back, type Takeaway, type Wording } from "./consumer-story";
 
 const m = (id: string, label: string, group: string, freq: Indicator["freq"], higherIsBetter = false): Indicator =>
   ({ id, label, panel: "sentiment", group, signal: freq === "Q" ? "Lagging" : "Coincident", higherIsBetter, freq });
@@ -27,7 +28,10 @@ export const CONTEXT: { id: string; label: string; unit: string; yoy?: boolean }
   { id: "RRPONTSYD", label: "Fed overnight reverse repo", unit: "USD billion" },
 ];
 
-export const calm = (s: number) => (s >= 60 ? "Calmer than average" : s >= 40 ? "Near average" : "More stressed than average");
+export const MOOD: Wording = {
+  level: (s) => (s >= 60 ? "calmer than average" : s >= 40 ? "near average" : "more stressed than average"),
+  right: "Further right is calmer", higher: "Higher is better for sentiment.", lower: "Lower is better for sentiment.",
+};
 
 const back = (date: string, years: number) => `${Number(date.slice(0, 4)) - years}${date.slice(4)}`;
 
@@ -42,9 +46,9 @@ export function parseVix(csv: string): Obs[] {
 }
 
 /** Share of values in the years to the last date that are at or below the latest one, 0 to 100. */
-export function percentile(s: Obs[], years: number): number {
+export function percentile(s: Obs[], years: number, value = s[s.length - 1].value): number {
   const last = s[s.length - 1], w = s.filter((p) => p.date > back(last.date, years));
-  return (100 * w.filter((p) => p.value <= last.value).length) / w.length;
+  return (100 * w.filter((p) => p.value <= value).length) / w.length;
 }
 
 /** One series less another, on the dates both have. */
@@ -152,4 +156,50 @@ export function rotation(s: Sector[]) {
   if (cyclical === null || defensive === null) return null;
   const gap = cyclical - defensive;
   return { cyclical, defensive, gap, word: gap > 1 ? "Risk on: cyclical sectors lead" : gap < -1 ? "Risk off: defensive sectors lead" : "No clear lead" };
+}
+
+// Plain takeaways that need no key
+
+const signed = (n: number, d: number) => { const r = Number(n.toFixed(d)) || 0; return `${r > 0 ? "+" : ""}${r.toFixed(d)}`; };
+export const pct = (n: number) => `${signed(n, 1)}%`;
+export const RANK_STEP = 10;
+
+export interface Bet { p: Position; rank: number; wasRank: number | null; shift: "more bullish" | "more bearish" | "little changed" | null }
+/** Where each net position sits in its own 3 years, now and earlier, most stretched first. */
+export function bets(all: Position[], back: Back): Bet[] {
+  return all.map((p) => {
+    const was = earlier(p.history, back, "W"), wasRank = was ? percentile(p.history, 3, was.value) : null, d = wasRank === null ? 0 : p.percentile - wasRank;
+    return { p, rank: p.percentile, wasRank, shift: wasRank === null ? null : d >= RANK_STEP ? "more bullish" as const : d <= -RANK_STEP ? "more bearish" as const : "little changed" as const };
+  }).sort((a, b) => Math.abs(b.rank - 50) - Math.abs(a.rank - 50));
+}
+export const side = (p: Position) => (p.net > 0 ? "Net long" : p.net < 0 ? "Net short" : "Flat");
+/** A net short position at the top of its range is only the least bearish it has been, so the wording follows the side held. */
+const extreme = (p: Position, rank: number) => (rank >= 90 ? (p.net < 0 ? "least bearish" : "most bullish") : rank <= 10 ? (p.net > 0 ? "least bullish" : "most bearish") : null);
+export const stretch = (p: Position, rank: number) => { const e = extreme(p, rank); return e ? `Near its ${e} in 3 years` : "Within its usual range"; };
+
+export function vixCard(s: Scored, all: Obs[], back: Back): Takeaway {
+  const v = view(s, back), rank = percentile(all, 10), size = rank >= 80 ? "High" : rank >= 40 ? "Normal" : "Low";
+  return { label: "Fear (VIX)", title: `${size} and ${v.move === "better" ? "easing" : v.move === "worse" ? "rising" : v.move ? "steady" : "no earlier figure"}`, tone: rank >= 80 ? "weak" : rank >= 40 ? "mid" : "good",
+    facts: [fact(v), { name: "At or above this share of days in 10 years", now: `${rank.toFixed(0)}%`, was: "", move: null }] };
+}
+
+export function sectorCard(s: Sector[]): Takeaway {
+  const r = rotation(s), f = (x: Sector) => ({ name: x.name, now: pct(x.month), was: "", move: null });
+  return { label: "Sectors over 1 month", title: r ? r.word : "Not enough sectors loaded", tone: !r ? "info" : r.gap > 1 ? "good" : r.gap < -1 ? "weak" : "mid",
+    facts: [{ ...f(s[0]), name: `Best: ${s[0].name}` }, { ...f(s[s.length - 1]), name: `Worst: ${s[s.length - 1].name}` }, ...(r ? [{ name: "Cyclical less defensive", now: `${signed(r.gap, 1)} points`, was: "", move: null }] : [])] };
+}
+
+/** A curve that inverts has often come before a recession, so only the inverted state is coloured as a warning. */
+export function curveCard(s: { y2: Obs[]; m3: Obs[] }, back: Back): Takeaway {
+  const rows = ([["10 year less 2 year", s.y2], ["10 year less 3 month", s.m3]] as const).map(([name, o]) => ({ name, now: o[o.length - 1].value, was: earlier(o, back, "D")?.value ?? null }));
+  const under = rows.filter((r) => r.now < 0).length, moves = rows.flatMap((r) => (r.was === null ? [] : [r.now - r.was])), avg = moves.reduce((a, b) => a + b, 0) / (moves.length || 1);
+  const way = !moves.length ? "no earlier figure" : avg >= 0.1 ? "steepening" : avg <= -0.1 ? "flattening" : "little changed";
+  return { label: "Yield curve", title: `${under === 2 ? "Inverted" : under ? "Partly inverted" : "Normal slope"}, ${way}`, tone: under === 2 ? "weak" : under ? "mid" : "good",
+    facts: rows.map((r) => ({ name: r.name, now: `${signed(r.now, 2)} points`, was: r.was === null ? "" : `was ${signed(r.was, 2)}`, move: null })) };
+}
+
+export function betsCard(b: Bet[]): Takeaway {
+  const far = b.filter((x) => x.rank >= 90 || x.rank <= 10);
+  return { label: "Hedge fund bets", title: far.length ? `${far.length} of ${b.length} markets at a 3 year extreme` : "No market at a 3 year extreme", tone: "info",
+    ...(far.length ? { facts: far.slice(0, 3).map((x) => ({ name: x.p.contract.name, now: side(x.p), was: `near its ${extreme(x.p, x.rank)}`, move: null })) } : { text: "Every position is within its usual range." }) };
 }

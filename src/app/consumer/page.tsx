@@ -2,7 +2,8 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Button, Card, Text } from "@salt-ds/core";
-import { HealthReport, type Panel } from "@/components/HealthReport";
+import { HealthReport } from "@/components/HealthReport";
+import type { Panel } from "@/components/report";
 import { useVault } from "@/components/Providers";
 import { ErrorBanner, PageHeader } from "@/components/ui";
 import { keptResult, loadHealth, type Country, type Loaded } from "@/lib/consumer-load";

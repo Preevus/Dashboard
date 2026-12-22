@@ -226,9 +226,9 @@ details.source p { margin: 6px 0 0; color: var(--fin-ink-2); }
 .area-head:hover { background: var(--fin-blue-soft); }
 .area-head:focus-visible { outline: 3px solid #e8590c; outline-offset: -3px; }
 .area-name strong { display: block; font-size: 16px; color: var(--fin-navy); }
-.area-name span, .area-score span, .area-move > span:last-child { display: block; font-size: 13px; color: var(--fin-ink-2); }
+.area-name span, .area-score span, .area-move > span:not(.move) { display: block; font-size: 13px; color: var(--fin-ink-2); }
 .area-score b { font-size: 28px; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--fin-navy); }
-.area-move > span:last-child { margin-top: 4px; }
+.area-move > span:not(.move) { margin-top: 4px; }
 .area-open { color: var(--fin-blue); font-weight: 700; text-align: right; }
 .area-body { padding: 4px 16px 16px; border-top: 1px solid var(--fin-line); min-width: 0; }
 .area-body h3 { margin: 20px 0 2px; font-size: 16px; color: var(--fin-navy); }
@@ -252,4 +252,27 @@ details.source p { margin: 6px 0 0; color: var(--fin-ink-2); }
   .area-body .sub { color: #dce6f7; }
   .data-table.stack td.spark-cell { display: none; }
   .data-table.stack .meter.small { margin: 10px 9px 8px; }
+}
+
+/* Market sentiment report */
+.verdict a { color: #8fd3ff; font-weight: 700; }
+.verdict-panel .verdict-wait { margin-top: 16px; font-size: 15px; }
+.takeaway.info, .area.info { border-left-color: var(--fin-blue); }
+.takeaway.info { background: var(--fin-blue-soft); }
+.meter-line.plain, .meter-now.plain { background: var(--fin-blue); }
+.chart-title { margin: 0 0 4px; font-size: 15px; color: var(--fin-navy); }
+.bars { list-style: none; margin: 0; padding: 0; }
+.bars li { display: grid; grid-template-columns: minmax(0, 200px) minmax(80px, 1fr) 64px 104px; align-items: center; gap: 16px; padding: 8px 0; border-bottom: 1px solid #d3dbe8; }
+.bar-name strong { display: block; color: var(--fin-navy); }
+.bar-name span { font-size: 13px; color: var(--fin-ink-2); }
+.bar-track { position: relative; height: 20px; background: linear-gradient(var(--fin-ink-2), var(--fin-ink-2)) center / 2px 100% no-repeat; }
+.bar-track i { position: absolute; top: 2px; bottom: 2px; }
+.bar-track .up { background: var(--fin-up); border-radius: 0 4px 4px 0; }
+.bar-track .down { background: var(--fin-down); border-radius: 4px 0 0 4px; }
+.bar-value { text-align: right; font-variant-numeric: tabular-nums; }
+.bars .move { justify-self: start; }
+.checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+@media (max-width: 700px) {
+  .bars li { grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px 10px; }
+  .bar-track { grid-column: 1 / -1; grid-row: 2; }
 }
