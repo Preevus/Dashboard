@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { buildUpstream, getProvider, isSafePath, type Provider } from "@/lib/providers";
-import { SourceError } from "@/lib/series";
+import { SourceError, retryImf } from "@/lib/series";
 import { secUserAgent } from "@/lib/adapters/sec";
 import { resolveRef } from "@/lib/refs";
 
@@ -52,7 +52,8 @@ async function forward(req: NextRequest, p: Provider, method: "GET" | "POST", bo
     let target = url;
     try {
       for (let hop = 0; ; hop++) {
-        up = await fetch(target, { method, body, headers: h, cache: "no-store", signal: ctl.signal, redirect: "manual" });
+        const ask = () => fetch(target, { method, body, headers: h, cache: "no-store", signal: ctl.signal, redirect: "manual" });
+        up = p.id === "imf" ? await retryImf(ask) : await ask();
         if (up.status < 300 || up.status >= 400) break;
         const loc = up.headers.get("location");
         let next: URL | null = null;

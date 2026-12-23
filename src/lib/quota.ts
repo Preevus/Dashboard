@@ -13,7 +13,7 @@ export const FREE_LIMITS: Record<string, Limit> = {
 export interface Store { get(k: string): string | null; set(k: string, v: string): void }
 
 const memory = new Map<string, string>();
-const defaultStore: Store = {
+export const defaultStore: Store = {
   get: (k) => { try { return localStorage.getItem(k) ?? memory.get(k) ?? null; } catch { return memory.get(k) ?? null; } },
   set: (k, v) => { memory.set(k, v); try { localStorage.setItem(k, v); } catch { /* private mode */ } },
 };

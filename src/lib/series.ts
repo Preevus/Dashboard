@@ -73,6 +73,13 @@ export function decodeBytes(buf: ArrayBuffer): string {
   }
 }
 
+/** The IMF needs no key, yet at times it answers 401 or a server error for a few seconds or minutes. Ask up to twice more before giving up. */
+export async function retryImf(ask: () => Promise<Response>, waitMs = 1500): Promise<Response> {
+  let r = await ask();
+  for (let i = 0; i < 2 && (r.status === 401 || r.status === 429 || r.status >= 500); i++) { await new Promise((f) => setTimeout(f, waitMs)); r = await ask(); }
+  return r;
+}
+
 export async function upstream(url: string, init: RequestInit = {}, timeoutMs = 20000): Promise<Response> {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), timeoutMs);

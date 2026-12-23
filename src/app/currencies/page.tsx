@@ -10,11 +10,12 @@ import { proxyFetch } from "@/lib/client-fetch";
 import { fmtDate } from "@/lib/format";
 import { todayAEST } from "@/lib/freshness";
 import { CURRENCIES, REPORT, above, checkRate, currency, euroPath, imfRows, outlookPath, pairView, pppOf, ratesPath, imfBook, standing, type Books, type PairView, type Row, type Stand } from "@/lib/imf";
+import { defaultStore as storage } from "@/lib/quota";
 import type { Point, Series } from "@/lib/series";
 import type { Check } from "@/lib/verify";
 
 type Pair = [string, string];
-interface Loaded { views: (PairView | null)[]; checks: (Check | null)[]; outlook: Row[]; year: number; failed: string[]; ecbDown: boolean }
+interface Loaded { views: (PairView | null)[]; checks: (Check | null)[]; outlook: Row[]; year: number; failed: string[]; ecbDown: boolean; savedOn: string | null }
 const TONE: Record<Stand, string> = { expensive: "worse", cheap: "better", near: "mid" }, WORD: Record<Stand, string> = { expensive: "expensive", cheap: "cheap", near: "close to fair value" };
 const the = (name: string) => `the ${name.replace(/^Euro$/, "euro")}`, cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 const side = (g: number) => `${num(Math.abs(g), 1)}% ${g >= 0 ? "above" : "below"}`;
@@ -22,8 +23,23 @@ const names = (a: string[]) => a.join(", ");
 
 /** Fills the page as soon as each pair has a rate. The ECB can take most of a minute, so where the RBA has the pair it only supplies the check, later. */
 async function load(pairs: Pair[], onReady: (l: Loaded) => void): Promise<void> {
-  const cs = [...new Set(pairs.flat())].map(currency), day = todayAEST(), year = Number(day.slice(0, 4)), failed: string[] = [], late: string[] = [], books: Books = {};
+  const cs = [...new Set(pairs.flat())].map(currency), day = todayAEST(), year = Number(day.slice(0, 4)), failed: string[] = [], late: string[] = [], spare: string[] = [], saved: string[] = [], books: Books = {};
   const attempt = async <T,>(what: string, run: () => Promise<T>, into = failed): Promise<T | null> => { try { return await run(); } catch (e) { into.push(`${what}: ${(e as Error).message}`); return null; } };
+  // The outlook covers every currency at once, so one saved copy serves any pair if the IMF stops answering.
+  const kept = (what: string, path: string, into = failed) => attempt(what, async () => {
+    const at = `frd.imf.${path}`;
+    try {
+      const text = await proxyFetch<string>("imf", { path }), rows = imfRows(text);
+      if (!rows.length) throw new Error("the reply was empty.");
+      storage.set(at, JSON.stringify({ day, text }));
+      return rows;
+    } catch (e) {
+      let old: { day: string; text: string };
+      try { old = JSON.parse(storage.get(at) ?? ""); } catch { throw e; }
+      saved.push(old.day);
+      return imfRows(old.text);
+    }
+  }, into);
   const imf = (path: string) => async () => imfRows(await proxyFetch<unknown>("imf", { path }));
   // The day makes each address new, so a stored copy never hides a newer rate.
   const book = async (name: "RBA" | "ECB", home: string, codes: string[], ref: (c: string) => string) => {
@@ -33,15 +49,15 @@ async function load(pairs: Pair[], onReady: (l: Loaded) => void): Promise<void> 
   const atRba = (p: Pair) => p.every((c) => currency(c).rba), fromRba = [...new Set(pairs.filter(atRba).flat())];
   const ecb = book("ECB", "EUR", cs.map((c) => c.code), (c) => `ecb:EXR/D.${c}.EUR.SP00.A`);
   const [outlook, euro] = await Promise.all([
-    attempt("IMF economic outlook", imf(outlookPath(cs, year))),
-    cs.some((c) => c.code === "EUR") ? attempt("IMF euro area output", imf(euroPath(year))) : null,
-    attempt("IMF monthly rates", imf(ratesPath(cs, `${year - 3}-01`))).then((r) => { if (r) books.IMF = imfBook(r); }),
+    kept("IMF economic outlook", outlookPath(CURRENCIES, year)),
+    kept("IMF euro area output", euroPath(year), cs.some((c) => c.code === "EUR") ? failed : spare),
+    attempt("IMF monthly rates", imf(ratesPath(cs, `${year - 3}-01`)), spare).then((r) => { if (r) books.IMF = imfBook(r); }),
     fromRba.length ? book("RBA", "AUD", fromRba, (c) => `rba:F11.1/${currency(c).rba}`) : null,
   ]);
   const ppp = Object.fromEntries(cs.map((c) => [c.code, pppOf(c, year, outlook ?? [], euro ?? [])]));
   const build = (done: boolean): Loaded => {
     const views = pairs.map(([b, q]) => pairView(currency(b), currency(q), books, ppp));
-    return { year, failed: [...failed], ecbDown: done && late.length > 0, outlook: outlook ?? [], views, checks: views.map((v) => (v && done ? checkRate(v, books) : null)) };
+    return { year, failed: [...failed, ...(done && views.includes(null) ? spare : [])], savedOn: saved.sort()[0] ?? null, ecbDown: done && late.length > 0, outlook: outlook ?? [], views, checks: views.map((v) => (v && done ? checkRate(v, books) : null)) };
   };
   onReady(build(false));
   await ecb;
@@ -118,6 +134,7 @@ export default function Currencies() {
       ))}</div>
       <ErrorBanner message={err} />
       {out && out.failed.length > 0 && <ErrorBanner message={`Some figures did not load, so they are left out. ${out.failed.join(" ")}`} />}
+      {out?.savedOn && <p className="muted">The IMF is not answering right now, so its figures here are the ones saved on {fmtDate(out.savedOn)}.</p>}
       <p role="status" className="muted status-line">{busy ? "Loading rates" : ""}</p>
       {out && <div className="split" aria-busy={busy}>{out.views.map((v, i) => (v ? <PairCard key={i} v={v} year={out.year} /> : <Text key={i}>This pair could not be loaded.</Text>))}</div>}
       {out && views.length > 0 && (

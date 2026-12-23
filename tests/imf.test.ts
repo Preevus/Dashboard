@@ -5,6 +5,7 @@ import { CURRENCIES, EURO_MEMBERS, checkRate, cross, imfBook, currency, gapAvera
 import { buildUpstream, getProvider } from "@/lib/providers";
 import { euroPath, outlookPath, ratesPath } from "@/lib/imf";
 import { parseRef } from "@/lib/refs";
+import { retryImf } from "@/lib/series";
 afterEach(() => vi.restoreAllMocks());
 
 const flat = (value: number, from = "2025-01", n = 24) => Array.from({ length: n }, (_, i) => { const m = Number(from.slice(5)) - 1 + i; return { date: `${Number(from.slice(0, 4)) + Math.floor(m / 12)}-${String((m % 12) + 1).padStart(2, "0")}-15`, value }; });
@@ -99,4 +100,13 @@ describe("IMF source", () => {
     expect(parseRef("imf:WEO/AUS.NGDP_RPCH.A")).toEqual({ source: "imf", flow: "WEO", key: "AUS.NGDP_RPCH.A" });
   });
   it("does not take a yearly change of a growth rate", () => { expect(startMeasure("imf:WEO/AUS.NGDP_RPCH.A")).toBe("level"); expect(startMeasure("fred:GDPC1")).toBe("yoy"); });
+});
+
+describe("when the IMF stumbles", () => {
+  const asks = (...codes: number[]) => { let n = 0; return { ask: async () => new Response(null, { status: codes[Math.min(n++, codes.length - 1)] }), count: () => n }; };
+  it("asks again after a passing refusal, at most three times", async () => {
+    const a = asks(401, 503, 200); expect((await retryImf(a.ask, 0)).status).toBe(200); expect(a.count()).toBe(3);
+    const b = asks(401); expect((await retryImf(b.ask, 0)).status).toBe(401); expect(b.count()).toBe(3);
+  });
+  it("does not repeat a request that is simply wrong", async () => { const a = asks(404); expect((await retryImf(a.ask, 0)).status).toBe(404); expect(a.count()).toBe(1); });
 });
