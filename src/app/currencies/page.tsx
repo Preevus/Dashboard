@@ -11,6 +11,7 @@ import { fmtDate } from "@/lib/format";
 import { todayAEST } from "@/lib/freshness";
 import { CURRENCIES, REPORT, above, checkRate, currency, euroPath, imfRows, outlookPath, pairView, pppOf, ratesPath, imfBook, standing, type Books, type PairView, type Row, type Stand } from "@/lib/imf";
 import { defaultStore as storage } from "@/lib/quota";
+import { EURO, OUTLOOK, SAVED_ON } from "@/lib/imf-saved";
 import type { Point, Series } from "@/lib/series";
 import type { Check } from "@/lib/verify";
 
@@ -26,7 +27,7 @@ async function load(pairs: Pair[], onReady: (l: Loaded) => void): Promise<void> 
   const cs = [...new Set(pairs.flat())].map(currency), day = todayAEST(), year = Number(day.slice(0, 4)), failed: string[] = [], late: string[] = [], spare: string[] = [], saved: string[] = [], books: Books = {};
   const attempt = async <T,>(what: string, run: () => Promise<T>, into = failed): Promise<T | null> => { try { return await run(); } catch (e) { into.push(`${what}: ${(e as Error).message}`); return null; } };
   // The outlook covers every currency at once, so one saved copy serves any pair if the IMF stops answering.
-  const kept = (what: string, path: string, into = failed) => attempt(what, async () => {
+  const kept = (what: string, path: string, copy: typeof OUTLOOK, into = failed) => attempt(what, async () => {
     const at = `frd.imf.${path}`;
     try {
       const text = await proxyFetch<string>("imf", { path }), rows = imfRows(text);
@@ -34,10 +35,10 @@ async function load(pairs: Pair[], onReady: (l: Loaded) => void): Promise<void> 
       storage.set(at, JSON.stringify({ day, text }));
       return rows;
     } catch (e) {
-      let old: { day: string; text: string };
-      try { old = JSON.parse(storage.get(at) ?? ""); } catch { throw e; }
-      saved.push(old.day);
-      return imfRows(old.text);
+      try { const old = JSON.parse(storage.get(at) ?? "") as { day: string; text: string }, rows = imfRows(old.text); saved.push(old.day); return rows; } catch { /* nothing saved in this browser */ }
+      if (!copy.some((r) => r[2] === String(year))) throw e;
+      saved.push(SAVED_ON);
+      return copy.map(([country, indicator, period, value]) => ({ country, indicator, period, value }));
     }
   }, into);
   const imf = (path: string) => async () => imfRows(await proxyFetch<unknown>("imf", { path }));
@@ -49,8 +50,8 @@ async function load(pairs: Pair[], onReady: (l: Loaded) => void): Promise<void> 
   const atRba = (p: Pair) => p.every((c) => currency(c).rba), fromRba = [...new Set(pairs.filter(atRba).flat())];
   const ecb = book("ECB", "EUR", cs.map((c) => c.code), (c) => `ecb:EXR/D.${c}.EUR.SP00.A`);
   const [outlook, euro] = await Promise.all([
-    kept("IMF economic outlook", outlookPath(CURRENCIES, year)),
-    kept("IMF euro area output", euroPath(year), cs.some((c) => c.code === "EUR") ? failed : spare),
+    kept("IMF economic outlook", outlookPath(CURRENCIES, year), OUTLOOK),
+    kept("IMF euro area output", euroPath(year), EURO, cs.some((c) => c.code === "EUR") ? failed : spare),
     attempt("IMF monthly rates", imf(ratesPath(cs, `${year - 3}-01`)), spare).then((r) => { if (r) books.IMF = imfBook(r); }),
     fromRba.length ? book("RBA", "AUD", fromRba, (c) => `rba:F11.1/${currency(c).rba}`) : null,
   ]);
@@ -97,7 +98,7 @@ function PairCard({ v, year }: { v: PairView; year: number }) {
   );
 }
 
-const OUTLOOK = [["NGDP_RPCH", "Growth"], ["PCPIPCH", "Inflation"], ["BCA_NGDPD", "Current account, % of GDP"]] as const;
+const COLUMNS = [["NGDP_RPCH", "Growth"], ["PCPIPCH", "Inflation"], ["BCA_NGDPD", "Current account, % of GDP"]] as const;
 
 export default function Currencies() {
   const [pairs, setPairs] = useState<Pair[]>([["AUD", "USD"], ["USD", "JPY"]]);
@@ -153,8 +154,8 @@ export default function Currencies() {
           </Section>
           <Section title="IMF outlook for each economy">
             <div className="table-wrap" tabIndex={0}><table className="data-table stack">
-              <thead><tr><th>Economy</th>{OUTLOOK.flatMap(([id, label]) => [0, 1].map((n) => <th key={id + n} className="num">{label} {out.year + n}</th>))}</tr></thead>
-              <tbody>{shown.map((c) => <tr key={c.code}><td data-label="Economy"><strong>{c.area}</strong></td>{OUTLOOK.flatMap(([id, label]) => [0, 1].map((n) => <td key={id + n} className="num" data-label={`${label} ${out.year + n}`}>{val(c.country, id, out.year + n)}</td>))}</tr>)}</tbody>
+              <thead><tr><th>Economy</th>{COLUMNS.flatMap(([id, label]) => [0, 1].map((n) => <th key={id + n} className="num">{label} {out.year + n}</th>))}</tr></thead>
+              <tbody>{shown.map((c) => <tr key={c.code}><td data-label="Economy"><strong>{c.area}</strong></td>{COLUMNS.flatMap(([id, label]) => [0, 1].map((n) => <td key={id + n} className="num" data-label={`${label} ${out.year + n}`}>{val(c.country, id, out.year + n)}</td>))}</tr>)}</tbody>
             </table></div>
             <Text color="secondary">IMF estimates and forecasts from its latest World Economic Outlook.</Text>
           </Section>

@@ -5,6 +5,7 @@ import { CURRENCIES, EURO_MEMBERS, checkRate, cross, imfBook, currency, gapAvera
 import { buildUpstream, getProvider } from "@/lib/providers";
 import { euroPath, outlookPath, ratesPath } from "@/lib/imf";
 import { parseRef } from "@/lib/refs";
+import { EURO, OUTLOOK } from "@/lib/imf-saved";
 import { retryImf } from "@/lib/series";
 afterEach(() => vi.restoreAllMocks());
 
@@ -109,4 +110,12 @@ describe("when the IMF stumbles", () => {
     const b = asks(401); expect((await retryImf(b.ask, 0)).status).toBe(401); expect(b.count()).toBe(3);
   });
   it("does not repeat a request that is simply wrong", async () => { const a = asks(404); expect((await retryImf(a.ask, 0)).status).toBe(404); expect(a.count()).toBe(1); });
+});
+
+describe("the built in copy", () => {
+  it("covers every currency", () => {
+    const rows = (x: typeof OUTLOOK) => x.map(([country, indicator, period, value]) => ({ country, indicator, period, value }));
+    for (const c of CURRENCIES) { expect(pppOf(c, 2026, rows(OUTLOOK), rows(EURO)), c.code).toBeGreaterThan(0); for (const i of ["NGDP_RPCH", "PCPIPCH", "BCA_NGDPD"]) for (const y of ["2026", "2027"]) expect(OUTLOOK.some((r) => r[0] === c.country && r[1] === i && r[2] === y), `${c.code} ${i}`).toBe(true); }
+    expect(pppOf(currency("EUR"), 2026, rows(OUTLOOK), rows(EURO))).toBeCloseTo(0.6576, 3);
+  });
 });
