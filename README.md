@@ -49,7 +49,7 @@ Where a free second source is set up, a series is checked against it and the res
 | ECB EUR/USD `ecb:EXR/D.USD.EUR.SP00.A` | FRED `DEXUSEU` (Federal Reserve H.10) | 0.5% |
 | Daily bars | the first two of Massive, Alpha Vantage, FinImpulse that answer, closes on the last 60 shared dates | 0.5% |
 | Quotes | the first two of Finnhub, Alpha Vantage, FinImpulse that answer | 1% |
-| Treasury 10y, 2y and real 10y `ust:` | FRED `DGS10`, `DGS2`, `DFII10` | 0.02 percentage points. Both trace back to Treasury, so this catches transcription and transport errors only |
+| Treasury 10y, 2y, 3 month and real 10y `ust:` | FRED `DGS10`, `DGS2`, `DGS3MO`, `DFII10` | 0.02 percentage points. Both trace back to Treasury, so this catches transcription and transport errors only |
 | BoE USD per GBP `boe:XUDLUSS` | FRED `DEXUSUK` (Federal Reserve H.10) | 0.5% |
 | Euro area HICP `ecb:HICP/M.U2.N.000000.4D0.INX` | FRED `CP0000EZ19M086NEST` (Eurostat), as year on year % | 0.2 percentage points |
 | BLS prices and jobs, BEA GDP and spending, EIA energy, BIS debt and house prices | the FRED copy of the same series | 0.1% or 0.05 percentage points (BIS 0.2). Same publisher, so this catches copying errors and late updates only |

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { priceFromYield, yieldFromPrice } from "@/lib/bond";
 import { applyMeasure } from "@/lib/transform";
 import { compareSeries } from "@/lib/verify";
-import { backtest, dcf, discountFactors, frontier, maxDrawdown, priceOffCurve, regression, riskParity, stats, varCvar, covMatrix, projectCapped } from "@/lib/analytics";
+import { backtest, cashRateForDates, compoundAnnualReturn, dcf, discountFactors, equity, frontier, maxDrawdown, mean, portfolioReturns, priceOffCurve, regression, riskParity, stats, TRADING_DAYS, varCvar, covMatrix, projectCapped } from "@/lib/analytics";
 import { composite, scoreIndicator } from "@/lib/consumer";
 import { eodhdBars, finimpulseTargets } from "@/lib/transform";
 import { parseRef } from "@/lib/refs-client";
@@ -46,6 +46,64 @@ describe("portfolio maths", () => {
   it("regression recovers a line", () => {
     const g = regression([1, 2, 3], [3, 5, 7]);
     expect([g.alpha, g.beta, g.r2].map((v) => +v.toFixed(6))).toEqual([1, 2, 1]);
+  });
+  it("compounds returns so +10% then -10% is a loss and matches the growth line", () => {
+    const expected = Math.pow(0.99, TRADING_DAYS / 2) - 1;
+    expect(compoundAnnualReturn([0.1, -0.1])).toBeCloseTo(expected, 10);
+    expect(stats([0.1, -0.1]).annualReturn).toBeCloseTo(expected, 10);
+    expect(stats([0.1, -0.1]).annualReturn).toBeLessThan(0);
+    expect(compoundAnnualReturn([])).toBe(0);
+    expect(stats([])).toEqual({ annualReturn: 0, annualVol: 0, sharpe: null, maxDrawdown: 0, var95: 0, cvar95: 0, observations: 0 });
+    expect(compoundAnnualReturn([0.1, -1, 0.2])).toBe(-1);
+    expect(compoundAnnualReturn([-1.5])).toBe(-1);
+    expect(stats([0.1, -1]).annualReturn).toBe(-1);
+    const rets = backtest(rows, [0.5, 0.3, 0.2], 21);
+    const end = equity(rets).at(-1)!;
+    const s = stats(rets, 0.04);
+    expect(Math.pow(1 + s.annualReturn, rets.length / TRADING_DAYS)).toBeCloseTo(end, 10);
+    expect(s.sharpe).toBeCloseTo((mean(rets) * TRADING_DAYS - 0.04) / s.annualVol, 10);
+  });
+  it("uses the cash rate when choosing best Sharpe on the frontier", () => {
+    const highRf = frontier(rows, 1, 0.2);
+    const zeroRf = frontier(rows, 1, 0);
+    expect(highRf.points.length).toBe(zeroRf.points.length);
+    const score = (p: { ret: number; vol: number }, rf: number) => (p.ret - rf) / p.vol;
+    const bestHigh = highRf.points.reduce((a, b) => (score(b, 0.2) > score(a, 0.2) ? b : a));
+    expect(highRf.maxSharpe).toEqual(bestHigh.w);
+  });
+  it("averages 3 month Treasury yields only when they cover the dates", () => {
+    const dates = ["2026-01-05", "2026-01-06", "2026-01-07", "2026-01-08", "2026-01-09"];
+    const pts = [
+      { date: "2026-01-02", value: 4.0 },
+      { date: "2026-01-05", value: 4.2 },
+      { date: "2026-01-06", value: 4.4 },
+      { date: "2026-01-08", value: 4.6 },
+      { date: "2026-01-09", value: 4.8 },
+    ];
+    expect(cashRateForDates(dates, pts)).toEqual({ rate: 0.045, covered: true, from: "2026-01-05", to: "2026-01-09" });
+    expect(cashRateForDates(["2024-12-01", ...dates], pts)).toMatchObject({ rate: 0, covered: false });
+    expect(cashRateForDates([...dates, "2026-01-20"], pts)).toMatchObject({ rate: 0, covered: false });
+    expect(cashRateForDates(dates, [])).toEqual({ rate: 0, covered: false, from: null, to: null });
+    // Four of five dates is exactly 80%. Three of five is under it.
+    expect(cashRateForDates(dates, pts.slice(0, 4))).toEqual({ rate: 0, covered: false, from: "2026-01-05", to: "2026-01-08" });
+  });
+  it("still uses the cash rate in January, when last year's Treasury file misses the first weeks of prices", () => {
+    const days = (from: string, to: string) => { const out: string[] = []; for (let t = Date.parse(from); t <= Date.parse(to); t += 86_400_000) if (new Date(t).getUTCDay() % 6) out.push(new Date(t).toISOString().slice(0, 10)); return out; };
+    const c = cashRateForDates(days("2025-12-01", "2027-01-05"), days("2026-01-02", "2027-01-04").map((date) => ({ date, value: 4 })));
+    expect(c).toMatchObject({ covered: true, from: "2026-01-02", to: "2027-01-04" });
+    expect(c.rate).toBeCloseTo(0.04, 12);
+  });
+  it("keeps a total loss at zero on every later day", () => {
+    const r = backtest([[0.01, 0.01], [-1, -1], [0.1, 0.1]], [0.5, 0.5], 21);
+    expect(r).toEqual([0.01, -1, 0]);
+    expect(equity(r)).toEqual([1, 1.01, 0, 0]);
+    expect(stats(r)).toMatchObject({ annualReturn: -1, maxDrawdown: -1 });
+    expect(Object.values(stats(r)).every((v) => v === null || Number.isFinite(v))).toBe(true);
+    expect(backtest([[-1, 0], [0, 0.1]], [0.5, 0.5], 0)).toEqual([-0.5, 0.1]);
+  });
+  it("puts portfolios on the frontier's own basis", () => {
+    const f = frontier(rows, 1, 0.04);
+    for (const p of [f.points[0], f.points.at(-1)!]) { const d = portfolioReturns(rows, p.w); expect(mean(d) * TRADING_DAYS).toBeCloseTo(p.ret, 10); expect(stats(d).annualVol).toBeCloseTo(p.vol, 10); }
   });
 });
 

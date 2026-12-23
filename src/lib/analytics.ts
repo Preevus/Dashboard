@@ -35,12 +35,37 @@ export function varCvar(returns: number[], level = 0.95): { var: number; cvar: n
   return { var: -s[k - 1], cvar: -mean(s.slice(0, k)) };
 }
 
+/** Compounded yearly return: (product of (1 + r))^(252 / n) - 1. Returns 0 for an empty list and -1 for a total loss. */
+export function compoundAnnualReturn(returns: number[]): number {
+  if (!returns.length) return 0;
+  let wealth = 1;
+  for (const r of returns) {
+    wealth *= 1 + r;
+    if (wealth <= 0) return -1;
+  }
+  return Math.pow(wealth, TRADING_DAYS / returns.length) - 1;
+}
+
+export interface CashRate { rate: number; covered: boolean; from: string | null; to: string | null }
+
+/** Average yield (converted from % to a fraction) on the given dates. from and to are the dates used. Below 80% of the dates it returns 0% and covered: false. */
+export function cashRateForDates(dates: string[], points: { date: string; value: number }[]): CashRate {
+  const want = new Set(dates);
+  const used = points.filter((p) => Number.isFinite(p.value) && want.has(p.date)).sort((a, b) => a.date.localeCompare(b.date));
+  const from = used[0]?.date ?? null, to = used.at(-1)?.date ?? null;
+  // The Treasury series starts in January of last year, so each January it misses the first few weeks of prices.
+  if (!used.length || used.length < dates.length * 0.8) return { rate: 0, covered: false, from, to };
+  return { rate: mean(used.map((p) => p.value)) / 100, covered: true, from, to };
+}
+
 export interface Stats { annualReturn: number; annualVol: number; sharpe: number | null; maxDrawdown: number; var95: number; cvar95: number; observations: number }
 export function stats(returns: number[], rf = 0): Stats {
-  const annualReturn = mean(returns) * TRADING_DAYS;
-  const annualVol = std(returns) * Math.sqrt(TRADING_DAYS);
+  if (!returns.length) return { annualReturn: 0, annualVol: 0, sharpe: null, maxDrawdown: 0, var95: 0, cvar95: 0, observations: 0 };
+  const annualReturn = compoundAnnualReturn(returns);
+  const meanAnnual = mean(returns) * TRADING_DAYS;
+  const annualVol = returns.length > 1 ? std(returns) * Math.sqrt(TRADING_DAYS) : 0;
   const v = varCvar(returns);
-  return { annualReturn, annualVol, sharpe: annualVol > 0 ? (annualReturn - rf) / annualVol : null, maxDrawdown: maxDrawdown(returns), var95: v.var, cvar95: v.cvar, observations: returns.length };
+  return { annualReturn, annualVol, sharpe: annualVol > 0 ? (meanAnnual - rf) / annualVol : null, maxDrawdown: maxDrawdown(returns), var95: v.var, cvar95: v.cvar, observations: returns.length };
 }
 
 export const portfolioReturns = (rows: number[][], w: number[]) => rows.map((r) => r.reduce((s, v, i) => s + v * w[i], 0));
@@ -100,12 +125,14 @@ export function riskParity(rows: number[][], iters = 500): number[] | null {
   return w.map((x) => x / total);
 }
 
-/** Daily portfolio returns with weights drifting between rebalances. rebalance = trading days, 0 = buy and hold. */
+/** Daily portfolio returns with weights drifting between rebalances. rebalance = trading days, 0 = buy and hold. After a total loss every later day is 0. */
 export function backtest(rows: number[][], target: number[], rebalance = 21): number[] {
-  let w = [...target];
+  let w = [...target], lost = false;
   return rows.map((r, t) => {
+    if (lost) return 0;
     if (rebalance > 0 && t > 0 && t % rebalance === 0) w = [...target];
     const port = dot(w, r);
+    if (1 + port < 1e-12) { lost = true; return -1; }
     w = w.map((x, i) => (x * (1 + r[i])) / (1 + port));
     return port;
   });

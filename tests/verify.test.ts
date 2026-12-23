@@ -81,6 +81,7 @@ describe("pairs", () => {
     expect(findPair("rba:F1/FIRMMCRTD")?.other).toBe("fred:IRSTCI01AUM156N");
     expect(findPair("FRED:IRSTCI01AUM156N")?.other).toBe("rba:F1/FIRMMCRTD");
     expect(findPair("abs:CPI/1.10001.10.50.Q")).toBeNull();
+    expect(findPair("ust:nominal/3_mo")).toMatchObject({ other: "fred:DGS3MO", pair: { origin: "shared" } });
     for (const p of PAIRS) {
       expect(p.a.split(":")[0]).not.toBe(p.b.split(":")[0]);
       expect(["independent", "shared"]).toContain(p.origin);
