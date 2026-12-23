@@ -20,6 +20,7 @@ describe("sentiment takeaways", () => {
   it("describes the curve from both spreads", () => {
     const s = (a: number, b: number) => days(200, 1, (i) => (i < 150 ? a : b));
     expect(curveCard({ y2: s(0.5, 0.16), m3: s(0.9, 0.57) }, 3)).toMatchObject({ title: "Normal slope, flattening", tone: "good" });
+    expect(curveCard({ y2: s(0.5, 0.16), m3: s(0.9, 0.57) }, 3).facts!.every((f) => /^was .* 3 months ago$/.test(f.was))).toBe(true);
     expect(curveCard({ y2: s(-0.5, 0.1), m3: s(-0.9, -0.2) }, 3)).toMatchObject({ title: "Partly inverted, steepening", tone: "mid" });
     expect(curveCard({ y2: s(-1, -1), m3: s(-1, -1) }, 12)).toMatchObject({ title: "Inverted, no earlier figure", tone: "weak" });
   });

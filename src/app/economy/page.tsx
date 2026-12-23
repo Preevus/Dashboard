@@ -11,7 +11,7 @@ import { ErrorBanner, PageHeader, Section } from "@/components/ui";
 import { num } from "@/lib/catalog";
 import { proxyFetch } from "@/lib/client-fetch";
 import type { Obs } from "@/lib/consumer";
-import { BACK_TEXT, type Back, type Takeaway } from "@/lib/consumer-story";
+import { BACK_TEXT, OVER_TEXT, type Back, type Takeaway } from "@/lib/consumer-story";
 import { goodWay, GROUPS, keptEconomy, loadEconomy, reading, row, SIGNALS, TREASURY_PAIRS, turn, value, type Loaded, type Reading, type Turn } from "@/lib/economy";
 import { fmtDate } from "@/lib/format";
 import { agree, type Agreement } from "@/lib/sentiment";
@@ -59,7 +59,7 @@ function Group({ name, note, list, back, checks }: { name: string; note: string;
     <div className={`area ${lean === "worse" ? "weak" : lean === "better" ? "good" : ""}`}>
       <button type="button" className="area-head economy" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <span className="area-name"><strong>{name}</strong><span>{note}</span></span>
-        <span className="area-score"><b>{value(lead.r.m, lead.r.value)}</b><span>{lead.r.m.label}, {lead.text.toLowerCase()}</span></span>
+        <span className="area-score"><b>{value(lead.r.m, lead.r.value)}</b><span>{lead.r.m.label}, {lead.text.toLowerCase()}{lead.was === null ? "" : ` ${OVER_TEXT[back]}`}</span></span>
         <span className="tally" role="img" aria-label={`Of ${judged} measures, ${worse} worse and ${better} better`}><i className="t-better" style={{ flexGrow: better }} /><i className="t-steady" style={{ flexGrow: judged - worse - better }} /><i className="t-worse" style={{ flexGrow: worse }} /></span>
         <span className="area-move"><span className={`move ${lean}`}>{lean === "worse" ? "Mostly worsening" : lean === "better" ? "Mostly improving" : "Mixed or steady"}</span><span>{worse} worse, {better} better, {judged - worse - better} steady</span></span>
         <span className="area-open">{open ? "Hide" : "Details"}</span>
@@ -67,13 +67,13 @@ function Group({ name, note, list, back, checks }: { name: string; note: string;
       {open && (
         <div className="area-body">
           <div className="table-wrap" tabIndex={0}><table className="data-table stack">
-            <thead><tr><th>Measure</th><th className="num">Now</th><th className="num">{when}</th><th>Change</th><th>3 years</th>{Object.keys(checks).some((id) => list.some((t) => t.r.m.id === id)) && <th>US Treasury check</th>}<th>Chart</th></tr></thead>
+            <thead><tr><th>Measure</th><th className="num">Now</th><th className="num">{when}</th><th>Change {OVER_TEXT[back]}</th><th>3 years</th>{Object.keys(checks).some((id) => list.some((t) => t.r.m.id === id)) && <th>US Treasury check</th>}<th>Chart</th></tr></thead>
             <tbody>{list.map((t) => {
               const { m } = t.r, c = checks[m.id];
               return <tr key={m.id}>
                 <th scope="row">{m.label}<span className="sub">{fmtDate(t.r.date)}, {m.id}</span></th>
                 <td className="num" data-label="Now"><strong>{value(m, t.r.value)}</strong></td><td className="num" data-label={when}>{t.was === null ? "No figure" : value(m, t.was)}</td>
-                <td data-label="Change"><span className={`move ${t.move ?? "steady"}`}><span aria-hidden="true">{ARROW[t.way]}</span> {t.text}</span></td>
+                <td data-label={`Change ${OVER_TEXT[back]}`}><span className={`move ${t.move ?? "steady"}`}><span aria-hidden="true">{ARROW[t.way]}</span> {t.text}</span></td>
                 <td className="spark-cell"><Spark points={t.r.history} /></td>
                 {Object.keys(checks).some((id) => list.some((x) => x.r.m.id === id)) && <td data-label="US Treasury check">{c ? `${c.ok ? "Match" : `Differs, ${num(c.b)}`} on ${fmtDate(c.date)}` : TREASURY_PAIRS[m.id] ? "Not checked, no answer" : "One source"}</td>}
                 <td><Button appearance="transparent" aria-label={`Chart ${m.label}`} aria-pressed={chosen === t} onClick={() => setPick(m.id)}>Chart</Button></td>
@@ -116,11 +116,11 @@ export default function Economy() {
   const all = groups.flatMap((g) => g.list.map((t) => ({ t, group: g.name }))), find = (id: string) => all.find((x) => x.t.r.m.id === id)?.t;
   const warned = readings.filter((r) => r.warn), pce = find("PCEPI"), jobs = find("UNRATE"), gdp = find("GDPC1");
   const top = (move: "better" | "worse") => { const seen = new Set<string>(); return all.filter((x) => x.t.move === move).sort((a, b) => Math.abs(b.t.size) - Math.abs(a.t.size)).filter((x) => !seen.has(x.group) && seen.add(x.group)).slice(0, 3).map((x) => x.t); };
-  const facts = (list: (Turn | undefined)[]) => list.flatMap((t) => (t ? [{ name: t.r.m.label, now: value(t.r.m, t.r.value), was: t.was === null ? "" : value(t.r.m, t.was) === value(t.r.m, t.r.value) ? "unchanged" : `was ${value(t.r.m, t.was)}`, move: t.move }] : []));
+  const facts = (list: (Turn | undefined)[]) => list.flatMap((t) => (t ? [{ name: t.r.m.label, now: value(t.r.m, t.r.value), was: t.was === null ? "" : value(t.r.m, t.was) === value(t.r.m, t.r.value) ? `the same ${when}` : `was ${value(t.r.m, t.was)} ${when}`, move: t.move }] : []));
   const worse = top("worse"), better = top("better"), span = back === 12 ? "year" : "3 months";
   const cards: Takeaway[] = [
     ...(pce ? [{ label: "Inflation against the 2% goal", title: `${num(pce.r.value, 1)}%, ${Math.abs(pce.r.value - 2) < 0.05 ? "at" : pce.r.value > 2 ? "above" : "below"} the 2% goal`, tone: pce.r.value > 2.5 ? "weak" : pce.r.value > 1.5 ? "good" : "mid", facts: facts([find("PCEPILFE"), find("CPIAUCSL"), find("CUSR0000SEHA")]) } as Takeaway] : []),
-    ...(jobs ? [{ label: "Jobs", title: `Unemployment is ${num(jobs.r.value, 1)}%, ${jobs.text.toLowerCase()}`, tone: jobs.move === "worse" ? "weak" : jobs.move === "better" ? "good" : "mid", facts: facts([find("PAYEMS"), find("IC4WSA"), find("JTSJOL")]) } as Takeaway] : []),
+    ...(jobs ? [{ label: "Jobs", title: `Unemployment is ${num(jobs.r.value, 1)}%, ${jobs.text.toLowerCase()}${jobs.was === null ? "" : ` ${OVER_TEXT[back]}`}`, tone: jobs.move === "worse" ? "weak" : jobs.move === "better" ? "good" : "mid", facts: facts([find("PAYEMS"), find("IC4WSA"), find("JTSJOL")]) } as Takeaway] : []),
     ...(all.length ? [
       { label: `Worsened most over the past ${span}`, title: worse[0]?.r.m.label ?? "Nothing clearly worse", facts: facts(worse), tone: worse.length ? "weak" : "mid" } as Takeaway,
       { label: `Improved most over the past ${span}`, title: better[0]?.r.m.label ?? "Nothing clearly better", facts: facts(better), tone: better.length ? "good" : "mid" } as Takeaway,
@@ -137,7 +137,7 @@ export default function Economy() {
       {readings.length > 0 && (
         <Verdict label="US economy summary" side={<BackSwitch back={back} onBack={setBack} />}
           title={<><span><em className={warned.length === 0 ? "good" : warned.length * 2 < readings.length ? "mid" : "weak"}>{warned.length} of {readings.length}</em> recession signals are warning. </span>{pce && gdp && <span>The economy {gdp.r.value < 0 ? "shrank" : "grew"} <em className={gdp.r.value < 0 ? "weak" : "good"}>{num(Math.abs(gdp.r.value), 1)}%</em> over the year while prices {pce.r.value < 0 ? "fell" : "rose"} <em className={pce.r.value > 2.5 ? "weak" : "good"}>{num(Math.abs(pce.r.value), 1)}%</em>. </span>}</>}
-          stats={HEADLINE.flatMap((id) => { const t = find(id); return t ? [{ label: t.r.m.label, value: value(t.r.m, t.r.value), note: `${t.text} from ${when}`.replace(/^No change from/, "Same as").replace(/^No earlier figure.*/, "No earlier figure"), move: t.move ?? undefined, arrow: arrowOf(t.way === "up" ? 1 : t.way === "down" ? -1 : 0) }] : []; })}>
+          stats={HEADLINE.flatMap((id) => { const t = find(id); return t ? [{ label: t.r.m.label, value: value(t.r.m, t.r.value), note: t.was === null ? t.text : `${t.text} ${OVER_TEXT[back]}`, move: t.move ?? undefined, arrow: arrowOf(t.way === "up" ? 1 : t.way === "down" ? -1 : 0) }] : []; })}>
           <p className="verdict-text">{warned.length ? `Warning now: ${warned.map((r) => r.s.label.toLowerCase().replace("sahm", "Sahm").replace("treasury", "Treasury").replace("gdp", "GDP").replace("chauvet and piger", "Chauvet and Piger")).join("; ")}.` : "None has crossed its line."}</p>
         </Verdict>
       )}

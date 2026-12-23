@@ -72,7 +72,7 @@ export default function MarketStructure() {
           {jump !== null && <span>Short selling in the last five trading days is <em className={jump >= 5 ? "weak" : jump <= -5 ? "good" : "mid"}>{jump >= 5 ? "above" : jump <= -5 ? "below" : "close to"}</em> its usual level. </span>}
         </>} stats={[
           ...(st.interest ? [{ label: "Shares sold short", value: count(st.interest.now), ...(moved === null ? {} : { note: `${moved > 0 ? "Up" : moved < 0 ? "Down" : "No change,"} ${num(Math.abs(moved), 1)}% since ${fmtDate(st.interest.since!)}`, move: (moved > 0 ? "worse" : moved < 0 ? "better" : "steady") as "worse", arrow: arrowOf(moved) }) }] : []),
-          ...(st.cover ? [{ label: "Days to buy them back", value: num(st.cover.now, 1), note: st.cover.was === null ? undefined : `was ${num(st.cover.was, 1)}` }] : []),
+          ...(st.cover ? [{ label: "Days to buy them back", value: num(st.cover.now, 1), note: st.cover.was === null ? undefined : `was ${num(st.cover.was, 1)} in the report before` }] : []),
           ...(st.ratio ? [{ label: "Short share of volume", value: `${num(st.ratio.now, 1)}%`, note: st.ratio.usual === null ? "average of the last five trading days" : `last five trading days, usually ${num(st.ratio.usual, 1)}%` }] : []),
         ]} />
       )}

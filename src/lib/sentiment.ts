@@ -1,6 +1,6 @@
 /** Market sentiment: what is measured and how it is worked out. Our own model, from free public sources. */
 import type { Indicator, Obs, Scored } from "./consumer";
-import { earlier, fact, view, type Back, type Takeaway, type Wording } from "./consumer-story";
+import { BACK_TEXT, earlier, fact, view, type Back, type Takeaway, type Wording } from "./consumer-story";
 
 const m = (id: string, label: string, group: string, freq: Indicator["freq"], higherIsBetter = false): Indicator =>
   ({ id, label, panel: "sentiment", group, signal: freq === "Q" ? "Lagging" : "Coincident", higherIsBetter, freq });
@@ -180,7 +180,7 @@ export const stretch = (p: Position, rank: number) => { const e = extreme(p, ran
 export function vixCard(s: Scored, all: Obs[], back: Back): Takeaway {
   const v = view(s, back), rank = percentile(all, 10), size = rank >= 80 ? "High" : rank >= 40 ? "Normal" : "Low";
   return { label: "Fear (VIX)", title: `${size} and ${v.move === "better" ? "easing" : v.move === "worse" ? "rising" : v.move ? "steady" : "no earlier figure"}`, tone: rank >= 80 ? "weak" : rank >= 40 ? "mid" : "good",
-    facts: [fact(v), { name: "At or above this share of days in 10 years", now: `${rank.toFixed(0)}%`, was: "", move: null }] };
+    facts: [fact(v, back), { name: "At or above this share of days in 10 years", now: `${rank.toFixed(0)}%`, was: "", move: null }] };
 }
 
 export function sectorCard(s: Sector[]): Takeaway {
@@ -195,7 +195,7 @@ export function curveCard(s: { y2: Obs[]; m3: Obs[] }, back: Back): Takeaway {
   const under = rows.filter((r) => r.now < 0).length, moves = rows.flatMap((r) => (r.was === null ? [] : [r.now - r.was])), avg = moves.reduce((a, b) => a + b, 0) / (moves.length || 1);
   const way = !moves.length ? "no earlier figure" : avg >= 0.1 ? "steepening" : avg <= -0.1 ? "flattening" : "little changed";
   return { label: "Yield curve", title: `${under === 2 ? "Inverted" : under ? "Partly inverted" : "Normal slope"}, ${way}`, tone: under === 2 ? "weak" : under ? "mid" : "good",
-    facts: rows.map((r) => ({ name: r.name, now: `${signed(r.now * 100, 0)} basis points`, was: r.was === null ? "" : `was ${signed(r.was * 100, 0)}`, move: null })) };
+    facts: rows.map((r) => ({ name: r.name, now: `${signed(r.now * 100, 0)} basis points`, was: r.was === null ? "" : `was ${signed(r.was * 100, 0)} ${BACK_TEXT[back]}`, move: null })) };
 }
 
 export function betsCard(b: Bet[]): Takeaway {

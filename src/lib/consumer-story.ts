@@ -9,6 +9,8 @@ import type { Indicator, Obs, Scored } from "./consumer";
 export type Move = "better" | "worse" | "steady";
 export type Back = 3 | 12;
 export const BACK_TEXT: Record<Back, string> = { 3: "3 months ago", 12: "a year ago" };
+/** Goes with every move, so its period is never left to guess. */
+export const OVER_TEXT: Record<Back, string> = { 3: "over the last 3 months", 12: "over the last year" };
 export const MOVE_TEXT: Record<Move, string> = { better: "Improving", worse: "Worsening", steady: "Steady" };
 /** A quarter of a standard deviation for one measure, and a smaller step for an average of several. */
 const MEASURE_STEP = 5, AVERAGE_STEP = 3;
@@ -117,9 +119,9 @@ export const HEALTH: Wording = { level, right: "Further right is healthier", hig
 export const moving = (m: Move | null) => (m ? MOVE_TEXT[m].toLowerCase() : "no earlier figure");
 
 export interface Fact { name: string; now: string; was: string; move: Move | null }
-export function fact(v: MeasureView): Fact {
+export function fact(v: MeasureView, back: Back): Fact {
   const now = show(v.s, v.now), was = v.was ? show(v.s, v.was.value) : "";
-  return { name: nameOf(v.s), now, was: !was ? "" : was === now ? "unchanged" : `was ${was}`, move: v.move };
+  return { name: nameOf(v.s), now, was: !was ? "" : `${was === now ? "the same" : `was ${was}`} ${BACK_TEXT[back]}`, move: v.move };
 }
 
 export interface Takeaway { label: string; title: string; text?: string; facts?: Fact[]; tone: "good" | "mid" | "weak" | "info" }
@@ -135,16 +137,16 @@ export function movers(all: Area[], move: Move, n = 3): MeasureView[] {
 export function moverCards(all: Area[], back: Back): Takeaway[] {
   const worse = movers(all, "worse"), better = movers(all, "better"), when = back === 12 ? "year" : "3 months";
   const out: Takeaway[] = [];
-  out.push({ label: `Worsened most over the past ${when}`, title: worse.length ? nameOf(worse[0].s) : "Nothing clearly worse", ...(worse.length ? { facts: worse.map(fact) } : { text: "No measure moved far enough to count." }), tone: worse.length ? "weak" : "mid" });
-  out.push({ label: `Improved most over the past ${when}`, title: better.length ? nameOf(better[0].s) : "Nothing clearly better", ...(better.length ? { facts: better.map(fact) } : { text: "No measure moved far enough to count." }), tone: better.length ? "good" : "mid" });
+  out.push({ label: `Worsened most over the past ${when}`, title: worse.length ? nameOf(worse[0].s) : "Nothing clearly worse", ...(worse.length ? { facts: worse.map((v) => fact(v, back)) } : { text: "No measure moved far enough to count." }), tone: worse.length ? "weak" : "mid" });
+  out.push({ label: `Improved most over the past ${when}`, title: better.length ? nameOf(better[0].s) : "Nothing clearly better", ...(better.length ? { facts: better.map((v) => fact(v, back)) } : { text: "No measure moved far enough to count." }), tone: better.length ? "good" : "mid" });
   return out;
 }
 
 export function takeaways(all: Area[], back: Back): Takeaway[] {
   if (!all.length) return [];
   const ranked = [...all].sort((a, b) => a.score - b.score), low = ranked[0], high = ranked[ranked.length - 1];
-  const out: Takeaway[] = [{ label: "Weakest area", title: `${low.name}: ${level(low.score)}, ${moving(low.move)}`, facts: low.items.slice(0, 3).map(fact), tone: toneOf(low.score) }];
-  if (high !== low) out.push({ label: "Strongest area", title: `${high.name}: ${level(high.score)}, ${moving(high.move)}`, facts: high.items.slice(-3).reverse().map(fact), tone: toneOf(high.score) });
+  const out: Takeaway[] = [{ label: "Weakest area", title: `${low.name}: ${level(low.score)}, ${moving(low.move)}`, facts: low.items.slice(0, 3).map((v) => fact(v, back)), tone: toneOf(low.score) }];
+  if (high !== low) out.push({ label: "Strongest area", title: `${high.name}: ${level(high.score)}, ${moving(high.move)}`, facts: high.items.slice(-3).reverse().map((v) => fact(v, back)), tone: toneOf(high.score) });
   out.push(...moverCards(all, back));
   const lead = all.flatMap((a) => a.items).filter((v) => v.s.ind.signal === "Leading" && v.move), up = lead.filter((v) => v.move === "better").length, down = lead.filter((v) => v.move === "worse").length;
   if (lead.length) {

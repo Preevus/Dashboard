@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/ui";
 import { basisPoints, CATALOG, findItem, lastMove, macroLink, monthsAgo, num, readChange, upDown, withUnit, type Item } from "@/lib/catalog";
 import { proxyFetch } from "@/lib/client-fetch";
 import type { Obs } from "@/lib/consumer";
-import { BACK_TEXT, type Back } from "@/lib/consumer-story";
+import { BACK_TEXT, OVER_TEXT, type Back } from "@/lib/consumer-story";
 import { fmtDate } from "@/lib/format";
 import { parseRef } from "@/lib/refs-client";
 import type { Series } from "@/lib/series";
@@ -45,7 +45,7 @@ function Tile({ item, s, err, back }: { item: Item; s?: Series; err?: string; ba
       {last && s ? (
         <>
           <div className="big">{withUnit(last.value, item.unit === "%" ? "%" : "", item.digits)}</div>
-          <div>{d === null ? <span className="move steady">No figure {BACK_TEXT[back]}</span> : <><span className={`move ${readChange(item.kind, d, item.digits)}`}><span aria-hidden="true">{d > 0 ? "↑" : d < 0 ? "↓" : "→"}</span> {upDown(d, size, item.digits)}</span> <span className="muted">from {withUnit(was!.value, item.unit === "%" ? "%" : "", item.digits)} {BACK_TEXT[back]}</span></>}</div>
+          <div>{d === null ? <span className="move steady">No figure {BACK_TEXT[back]}</span> : <><span className={`move ${readChange(item.kind, d, item.digits)}`}><span aria-hidden="true">{d > 0 ? "↑" : d < 0 ? "↓" : "→"}</span> {upDown(d, size, item.digits)} {OVER_TEXT[back]}</span> <span className="muted">from {withUnit(was!.value, item.unit === "%" ? "%" : "", item.digits)}</span></>}</div>
           <YearLine points={s.points} item={item} colour={colour} />
           <div className="muted small">{move ? `Last moved ${move.by > 0 ? "up" : "down"} ${basisPoints(move.by)} on ${fmtDate(move.date)}. ` : ""}{item.source}, {fmtDate(last.date)}</div>
           <Link href={macroLink(item.ref)}>See the full history</Link>
@@ -76,7 +76,7 @@ export default function Home() {
           <span>Borrowing costs are <em className={up > down ? "weak" : down > up ? "good" : "mid"}>{up > down ? "mostly higher" : down > up ? "mostly lower" : up ? "mixed" : "unchanged"}</em> than {when}: {up ? `${up} of ${rates.length} are up` : ""}{up && down ? " and " : ""}{down ? `${down}${up ? "" : ` of ${rates.length}`} ${down === 1 ? "is" : "are"} down` : ""}{!up && !down ? "none has moved" : ""}. </span>
           {hasAud && <span>The Australian dollar is <em className={Math.abs(hasAud.pct) < 1 ? "mid" : hasAud.pct > 0 ? "good" : "weak"}>{Math.abs(hasAud.pct) < 1 ? "little changed" : hasAud.pct > 0 ? "stronger" : "weaker"}</em> at {num(hasAud.now.value, 4)} US dollars. </span>}
         </>}
-        stats={rates.map((r) => ({ label: r.item.label, value: `${num(r.now.value)}%`, note: upDown(r.d, basisPoints(r.d)), move: readChange("rate", r.d), arrow: arrowOf(Number(r.d.toFixed(2))) }))}>
+        stats={rates.map((r) => ({ label: r.item.label, value: `${num(r.now.value)}%`, note: `${upDown(r.d, basisPoints(r.d))} ${OVER_TEXT[back]}`, move: readChange("rate", r.d), arrow: arrowOf(Number(r.d.toFixed(2))) }))}>
         {ten && two && <p className="verdict-text">{ten.d > 0.004 ? "US yields have risen, so existing US government bonds have lost value." : ten.d < -0.004 ? "US yields have fallen, so existing US government bonds have gained value." : "The US 10 year yield is unchanged."} The 10 year pays {basisPoints(ten.now.value - two.now.value)} {ten.now.value >= two.now.value ? "more" : "less"} than the 2 year.</p>}
       </Verdict>
       <h2 className="group-title">Interest rates</h2>

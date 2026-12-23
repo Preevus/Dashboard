@@ -7,6 +7,7 @@ import { useVault } from "@/components/Providers";
 import { onEnter, ErrorBanner, Section, SeriesMeta, VerifyPill, PageHeader } from "@/components/ui";
 import { proxyFetch } from "@/lib/client-fetch";
 import { loadChecked } from "@/lib/verify-client";
+import { OVER_TEXT } from "@/lib/consumer-story";
 import { checkFresh } from "@/lib/freshness";
 import { fmtDate } from "@/lib/format";
 import { arrowOf, Switch, Verdict } from "@/components/summary";
@@ -98,13 +99,13 @@ export default function Macro() {
     const yearly = startMeasure(s.ref) === "yoy", pts = yearly ? applyMeasure(s.points, "yoy", s.frequency) : s.points, last = pts.at(-1);
     if (!last) return null;
     const d = yearly ? 2 : digits, u = yearly ? "%" : unit, fmt = (v: number) => withUnit(v, u, d);
-    const at = [["3 months ago", monthsAgo(pts, 3)], ["A year ago", monthsAgo(pts, 12)]] as const, ten = pts.filter((p) => p.date >= (monthsAgo(pts, 120)?.date ?? ""));
+    const at = [["3 months ago", monthsAgo(pts, 3), OVER_TEXT[3]], ["A year ago", monthsAgo(pts, 12), OVER_TEXT[12]]] as const, ten = pts.filter((p) => p.date >= (monthsAgo(pts, 120)?.date ?? ""));
     const gap = (v: number) => last.value - v, 
       // Rates move in basis points. Prices, currencies and amounts move in %. Gauges with no unit move in their own numbers.
       size = (from: number) => (u === "%" ? basisPoints(gap(from)) : u && from > 0 ? `${num(Math.abs(last.value / from - 1) * 100, 1)}%` : num(Math.abs(gap(from)), d));
     const hi = ten.reduce((a, p) => (p.value > a.value ? p : a)), lo = ten.reduce((a, p) => (p.value < a.value ? p : a));
     return { yearly, last, fmt, year: at[1][1], gap, size, d, stats: [
-      ...at.flatMap(([label, p]) => (p ? [{ label, value: fmt(p.value), note: `${upDown(gap(p.value), size(p.value), d)} since`, move: readChange(item?.kind, gap(p.value), d), arrow: arrowOf(Number(gap(p.value).toFixed(d))) }] : [])),
+      ...at.flatMap(([label, p, over]) => (p ? [{ label, value: fmt(p.value), note: `${upDown(gap(p.value), size(p.value), d)} ${over}`, move: readChange(item?.kind, gap(p.value), d), arrow: arrowOf(Number(gap(p.value).toFixed(d))) }] : [])),
       { label: ten.length < pts.length ? "10 year high" : "High on record here", value: fmt(hi.value), note: fmtDate(hi.date) }, { label: ten.length < pts.length ? "10 year low" : "Low on record here", value: fmt(lo.value), note: fmtDate(lo.date) },
     ] };
   }, [s, digits, unit, item]);

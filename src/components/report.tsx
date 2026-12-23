@@ -5,7 +5,7 @@ import type { EChartsOption } from "echarts";
 import { EChart } from "@/components/EChart";
 import type { Obs, Scored } from "@/lib/consumer";
 import { num } from "@/lib/catalog";
-import { ABOUT, BACK_TEXT, INFO, MOVE_TEXT, nameOf, scoreAt, show, showChange, type Area, type Back, type MeasureView, type Move, type Takeaway, type Wording } from "@/lib/consumer-story";
+import { ABOUT, BACK_TEXT, INFO, OVER_TEXT, MOVE_TEXT, nameOf, scoreAt, show, showChange, type Area, type Back, type MeasureView, type Move, type Takeaway, type Wording } from "@/lib/consumer-story";
 import { fmtDate } from "@/lib/format";
 
 export interface Panel { name: string; note: string; scored: Scored[]; colour: string }
@@ -69,13 +69,13 @@ export function AreaRow({ a, back, words }: { a: Area; back: Back; words: Wordin
       {open && (
         <div className="area-body">
           <div className="table-wrap" tabIndex={0}><table className="data-table stack">
-            <thead><tr><th>Measure</th><th className="num">Now</th><th className="num">{when.replace(/^./, (c) => c.toUpperCase())}</th><th>Change</th><th>Against 10 year average</th><th>3 years</th><th>Chart</th></tr></thead>
+            <thead><tr><th>Measure</th><th className="num">Now</th><th className="num">{when.replace(/^./, (c) => c.toUpperCase())}</th><th>Change {OVER_TEXT[back]}</th><th>Against 10 year average</th><th>3 years</th><th>Chart</th></tr></thead>
             <tbody>{a.items.map((v) => (
               <tr key={v.s.ind.id}>
                 <th scope="row">{nameOf(v.s)}<span className="sub">{fmtDate(v.s.date)}, {v.s.ind.id}</span></th>
                 <td className="num" data-label="Now"><strong>{show(v.s, v.now)}</strong></td>
                 <td className="num" data-label={when.replace(/^./, (c) => c.toUpperCase())}>{v.was ? show(v.s, v.was.value) : "No figure"}</td>
-                <td data-label="Change">{v.change === null ? "" : <span className="change">{show(v.s, v.now) === show(v.s, v.was!.value) ? "No change" : `${v.change > 0 ? "Up" : "Down"} ${showChange(v.s, v.change)}`} <MoveChip move={v.move} /></span>}</td>
+                <td data-label={`Change ${OVER_TEXT[back]}`}>{v.change === null ? "" : <span className="change">{show(v.s, v.now) === show(v.s, v.was!.value) ? "No change" : `${v.change > 0 ? "Up" : "Down"} ${showChange(v.s, v.change)}`} <MoveChip move={v.move} /></span>}</td>
                 <td data-label="Against 10 year average"><Meter small score={v.score} was={v.wasScore} when={when} /></td>
                 <td className="spark-cell"><Spark points={v.s.series} /></td>
                 <td><Button appearance="transparent" aria-label={`Chart ${nameOf(v.s)}`} aria-pressed={chosen === v} onClick={() => setPick(v.s.ind.id)}>Chart</Button></td>
