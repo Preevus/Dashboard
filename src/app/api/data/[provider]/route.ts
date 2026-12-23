@@ -95,7 +95,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     try {
       if (!p.adapter) return fail(400, "no_adapter", `${p.label} has no series adapter. Use ?path=.`);
       if (!ref.toLowerCase().startsWith(`${p.adapter}:`)) return fail(400, "bad_ref", `Ref must start with ${p.adapter}:.`);
-      const cache = key ? "private, no-store" : p.ttl > 0 ? `public, s-maxage=${p.ttl}, stale-while-revalidate=${p.ttl * 2}` : "no-store";
+      const cache = key || req.nextUrl.searchParams.has("healthcheck") ? "private, no-store" : p.ttl > 0 ? `public, s-maxage=${p.ttl}, stale-while-revalidate=${p.ttl * 2}` : "no-store";
       return NextResponse.json(await resolveRef(ref, key), { headers: { "Cache-Control": cache } });
     } catch (e) {
       if (e instanceof SourceError) return NextResponse.json(e.toJSON(), { status: e.status, headers: { "Cache-Control": "no-store" } });

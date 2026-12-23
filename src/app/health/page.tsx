@@ -9,15 +9,13 @@ import { PROVIDERS } from "@/lib/providers";
 import { testProvider, type Health } from "@/lib/health";
 
 const LIST = Object.values(PROVIDERS);
-/** OpenFIGI answers without a key, only more slowly. */
-const OPTIONAL = new Set(["openfigi", "finra"]);
 
 export default function HealthPage() {
   const { keys } = useVault();
   const [rows, setRows] = useState<Record<string, Health>>({});
   const [busy, setBusy] = useState<string[]>([]);
   const [all, setAll] = useState(false);
-  const needsKey = (id: string) => PROVIDERS[id].auth !== "none" && !keys[id] && !OPTIONAL.has(id);
+  const needsKey = (id: string) => PROVIDERS[id].auth !== "none" && !keys[id] && !PROVIDERS[id].keyOptional;
 
   async function test(id: string) {
     setBusy((b) => [...b, id]);
@@ -56,7 +54,7 @@ export default function HealthPage() {
                 <tr key={p.id}>
                   <th scope="row">{p.label}</th>
                   <td data-label="Status"><span className={`chip ${busy.includes(p.id) ? "wait" : h ? (h.ok ? "ok" : "fail") : wait ? "need" : "wait"}`}>{!p.enabled ? "Off" : busy.includes(p.id) ? "Testing" : h ? (h.ok ? "Working" : "Failed") : wait ? "Needs key" : "Not tested"}</span></td>
-                  <td data-label="Access">{p.auth === "none" ? "Open to all" : OPTIONAL.has(p.id) ? "Key optional" : keys[p.id] ? "Your key" : "Key not loaded"}</td>
+                  <td data-label="Access">{p.auth === "none" ? "Open to all" : p.keyOptional ? "Key optional" : keys[p.id] ? "Your key" : "Key not loaded"}</td>
                   <td data-label="Answer time" className="num">{h?.ms ? `${h.ms.toLocaleString("en-AU")} ms` : ""}</td>
                   <td>{h ? (h.ok ? "" : h.detail) : p.note ?? ""}</td>
                   <td><Button appearance="bordered" aria-label={`Test ${p.label}`} disabled={all || !p.enabled || busy.includes(p.id) || needsKey(p.id)} onClick={() => test(p.id)}>Test</Button></td>

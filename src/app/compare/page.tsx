@@ -10,6 +10,7 @@ import { proxyFetch } from "@/lib/client-fetch";
 import { parseRef } from "@/lib/refs-client";
 import { Switch, Verdict } from "@/components/summary";
 import { CATALOG, findItem, nameFor, num } from "@/lib/catalog";
+import { missingKey } from "@/lib/check-pairs";
 import { linkWords } from "@/lib/stories";
 import type { Series } from "@/lib/series";
 import { pair, stepAdjective, stepWord } from "@/lib/pairs";
@@ -21,12 +22,12 @@ const PAIRS: [string, string, string][] = [["US 10 year yield and RBA cash rate"
 
 /** A list of named series, with room to type any other reference. */
 function Pick({ label, value, onChange, onEnterKey }: { label: string; value: string; onChange: (v: string) => void; onEnterKey: () => void }) {
-  const known = !!findItem(value);
+  const known = !!findItem(value), { keys } = useVault();
   return (
     <div className="pick">
       <FormField className="wide"><FormFieldLabel>{label}</FormFieldLabel>
         <select className="select" aria-label={label} value={known ? value : OTHER} onChange={(e) => onChange(e.target.value === OTHER ? "" : e.target.value)}>
-          {CATALOG.map((g) => <optgroup key={g.title} label={g.title}>{g.items.map((i) => <option key={i.ref} value={i.ref}>{i.label}{i.source === "FRED" ? " (needs your FRED key)" : ""}</option>)}</optgroup>)}
+          {CATALOG.map((g) => <optgroup key={g.title} label={g.title}>{g.items.map((i) => <option key={i.ref} value={i.ref}>{i.label}{missingKey(i.ref, keys) ? ` (needs your free ${missingKey(i.ref, keys)} key)` : ""}</option>)}</optgroup>)}
           <option value={OTHER}>Another series, by reference</option>
         </select>
       </FormField>

@@ -40,7 +40,7 @@ export function SeriesMeta({ s, name, show }: { s: Series; name?: string; show?:
   return (
     <div>
       <Text>
-        <strong>{name ?? nameFor(s.ref, s.title)}</strong>{s.units && !show ? `, ${s.units}` : ""}. Latest {last === undefined ? "no value" : show ? show(last) : Number(last.toFixed(4)).toLocaleString("en-AU", { maximumFractionDigits: 4 })} on {fmtDate(s.latest ?? "")} ({(s.freshness.ageDays ?? 0) < 0 ? "current period" : `${s.freshness.ageDays} ${s.freshness.ageDays === 1 ? "day" : "days"} old`}).
+        <strong>{name ?? nameFor(s.ref, s.title)}</strong>{s.units && !show ? `, ${s.units}` : ""}. Latest {last === undefined ? "no value" : show ? show(last) : Number(last.toFixed(4)).toLocaleString("en-AU", { maximumFractionDigits: 4 })} {s.frequency === "A" && s.latest?.endsWith("-01-01") ? <>for the year {s.latest.slice(0, 4)}.</> : <>on {fmtDate(s.latest ?? "")} ({(s.freshness.ageDays ?? 0) < 0 ? "current period" : `${s.freshness.ageDays} ${s.freshness.ageDays === 1 ? "day" : "days"} old`}).</>}
       </Text>
       <details className="source">
         <summary>Source details</summary>

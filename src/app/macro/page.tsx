@@ -5,11 +5,13 @@ import type { EChartsOption } from "echarts";
 import { EChart } from "@/components/EChart";
 import { useVault } from "@/components/Providers";
 import { onEnter, ErrorBanner, Section, SeriesMeta, VerifyPill, PageHeader } from "@/components/ui";
-import { ProxyError, proxyFetch, tracked } from "@/lib/client-fetch";
+import { proxyFetch } from "@/lib/client-fetch";
+import { loadChecked } from "@/lib/verify-client";
 import { checkFresh } from "@/lib/freshness";
 import { fmtDate } from "@/lib/format";
 import { arrowOf, Switch, Verdict } from "@/components/summary";
 import { basisPoints, CATALOG, findItem, monthsAgo, nameFor, num, readChange, startMeasure, upDown, withUnit } from "@/lib/catalog";
+import { missingKey } from "@/lib/check-pairs";
 import type { Series } from "@/lib/series";
 import { applyMeasure, type Measure } from "@/lib/transform";
 import type { Check } from "@/lib/verify";
@@ -53,10 +55,8 @@ export default function Macro() {
   async function load(ref: string, keepOpen = false, focus = true) {
     setBusy(true); setErr(null);
     try {
-      const r = await tracked("two source check", ref, "/api/verify", `/api/verify?${new URLSearchParams({ ref })}`, { headers: keys.fred ? { "x-provider-key": keys.fred } : {} });
-      const body = (await r.json().catch(() => ({}))) as { series?: Series; secondary?: Series | null; check?: Check; message?: string };
-      if (!r.ok || !body.series || !body.check) throw new ProxyError(body.message ?? `HTTP ${r.status}`, r.status, body);
-      setS(body.series); setB(body.secondary ?? null); setCheck(body.check); setMeasure(startMeasure(body.series.ref)); setPickerOpen(keepOpen); jump.current = focus;
+      const body = await loadChecked(ref, keys);
+      setS(body.series); setB(body.secondary); setCheck(body.check); setMeasure(startMeasure(body.series.ref)); setPickerOpen(keepOpen); jump.current = focus;
     } catch (e) { setS(null); setB(null); setCheck(null); setPickerOpen(true); setErr((e as Error).message); }
     setBusy(false);
   }
@@ -99,10 +99,12 @@ export default function Macro() {
     if (!last) return null;
     const d = yearly ? 2 : digits, u = yearly ? "%" : unit, fmt = (v: number) => withUnit(v, u, d);
     const at = [["3 months ago", monthsAgo(pts, 3)], ["A year ago", monthsAgo(pts, 12)]] as const, ten = pts.filter((p) => p.date >= (monthsAgo(pts, 120)?.date ?? ""));
-    const gap = (v: number) => last.value - v, size = (v: number) => (u === "%" ? basisPoints(v) : num(Math.abs(v), d));
+    const gap = (v: number) => last.value - v, 
+      // Rates move in basis points. Prices, currencies and amounts move in %. Gauges with no unit move in their own numbers.
+      size = (from: number) => (u === "%" ? basisPoints(gap(from)) : u && from > 0 ? `${num(Math.abs(last.value / from - 1) * 100, 1)}%` : num(Math.abs(gap(from)), d));
     const hi = ten.reduce((a, p) => (p.value > a.value ? p : a)), lo = ten.reduce((a, p) => (p.value < a.value ? p : a));
     return { yearly, last, fmt, year: at[1][1], gap, size, d, stats: [
-      ...at.flatMap(([label, p]) => (p ? [{ label, value: fmt(p.value), note: `${upDown(gap(p.value), size(gap(p.value)), d)} since`, move: readChange(item?.kind, gap(p.value), d), arrow: arrowOf(Number(gap(p.value).toFixed(d))) }] : [])),
+      ...at.flatMap(([label, p]) => (p ? [{ label, value: fmt(p.value), note: `${upDown(gap(p.value), size(p.value), d)} since`, move: readChange(item?.kind, gap(p.value), d), arrow: arrowOf(Number(gap(p.value).toFixed(d))) }] : [])),
       { label: ten.length < pts.length ? "10 year high" : "High on record here", value: fmt(hi.value), note: fmtDate(hi.date) }, { label: ten.length < pts.length ? "10 year low" : "Low on record here", value: fmt(lo.value), note: fmtDate(lo.date) },
     ] };
   }, [s, digits, unit, item]);
@@ -121,7 +123,7 @@ export default function Macro() {
             {CATALOG.map((g) => (
               <div className="picker-group" key={g.title} style={{ "--group": g.colour } as React.CSSProperties}>
                 <h3>{g.title}</h3>
-                {g.items.map((p) => <Button key={p.ref} appearance="bordered" aria-pressed={s?.ref === p.ref} disabled={busy} onClick={() => load(p.ref)}>{p.label}</Button>)}
+                {g.items.map((p) => <Button key={p.ref} appearance="bordered" aria-pressed={s?.ref === p.ref} disabled={busy} onClick={() => load(p.ref)}><span>{p.label}{missingKey(p.ref, keys) && <span className="muted small"> needs {missingKey(p.ref, keys)} key</span>}</span></Button>)}
               </div>
             ))}
           </div>
@@ -132,8 +134,8 @@ export default function Macro() {
       <div ref={result} tabIndex={-1} className="result" hidden={!s || !story}>{s && story && (
         <Verdict label={`${name} summary`} stats={story.stats} title={<>
           <span>{name} {story.yearly ? `${story.last.value < 0 ? "fell" : "rose"} ` : "is "}<em>{story.fmt(story.yearly ? Math.abs(story.last.value) : story.last.value)}</em>{story.yearly ? " over the year" : ""}. </span>
-          {story.year && <span>{(() => { const g = story.gap(story.year.value), way = arrowOf(Number(g.toFixed(story.d))); return way === "flat" ? "That is the same as a year ago." : <>That is <em className={readChange(item?.kind, g, story.d)}>{story.size(g)} {way === "up" ? "higher" : "lower"}</em> than a year ago.</>; })()}</span>}
-        </>}><p className="verdict-text">{s.ref.startsWith("imf:WEO/") ? `Latest figure is the IMF's estimate for ${story.last.date.slice(0, 4)}.` : `Latest figure is for ${fmtDate(story.last.date)}.`}</p></Verdict>
+          {story.year && <span>{(() => { const g = story.gap(story.year.value), way = arrowOf(Number(g.toFixed(story.d))); return way === "flat" ? "That is the same as a year ago." : <>That is <em className={readChange(item?.kind, g, story.d)}>{story.size(story.year!.value)} {way === "up" ? "higher" : "lower"}</em> than a year ago.</>; })()}</span>}
+        </>}><p className="verdict-text">{s.ref.startsWith("imf:WEO/") ? `Latest figure is the IMF's estimate for ${story.last.date.slice(0, 4)}.` : s.frequency === "A" ? `Latest figure covers the year ${story.last.date.slice(0, 4)}.` : `Latest figure is for ${fmtDate(story.last.date)}.`}</p></Verdict>
       )}</div>
       {s && option && (
         <Section title={name}>
@@ -144,6 +146,7 @@ export default function Macro() {
           {measure === "yoy" && shown && !shown.length && <Text color="secondary">No year on year values. The series has no clear frequency, or no values a year apart.</Text>}
           <EChart option={option} />
           <SeriesMeta s={s} />
+          {s.note && <Text><strong>{s.note}</strong></Text>}
           <VerifyPill c={check} />
           {b?.latest && s.latest && b.latest < s.latest && <Text color="secondary">The second source runs to {fmtDate(b.latest)}, so the {fmtDate(s.latest)} value is not cross-checked yet.</Text>}
           {b && <SeriesMeta s={b} />}

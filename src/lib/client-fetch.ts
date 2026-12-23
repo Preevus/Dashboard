@@ -1,4 +1,5 @@
 import { record } from "./audit";
+import { eiaSeries } from "./eia";
 import { nowAEST } from "./freshness";
 
 // Client helper: call the proxy with the in-memory key. Keys go in a header, never in the URL.
@@ -33,7 +34,15 @@ async function parse<T>(r: Response): Promise<T> {
   return body as T;
 }
 
+/** The EIA is asked straight from the browser. The audit list gets the series name, never the address, which holds the key. */
+async function askEia(ref: string, key?: string) {
+  const t0 = performance.now(), at = nowAEST(), log = (ok: boolean, error?: string) => record({ at, series: ref, source: "eia", path: "asked from this browser", ok, ms: Math.round(performance.now() - t0), error });
+  try { const s = await eiaSeries(ref.slice(ref.indexOf(":") + 1).trim(), key); log(true); return s; }
+  catch (e) { log(false, (e as Error).message); throw e; }
+}
+
 export async function proxyFetch<T = unknown>(provider: string, params: Record<string, string>, key?: string): Promise<T> {
+  if (provider === "eia" && params.series) return (await askEia(params.series, key)) as T;
   const qs = new URLSearchParams(params).toString();
   const out = await parse<T>(await tracked(provider, seriesName(params), params.path ?? "series", `/api/data/${provider}?${qs}`, { headers: key ? { "x-provider-key": key } : {} }));
   if (params.series && !Array.isArray((out as { points?: unknown } | null)?.points)) throw new ProxyError("The reply was not a data series. Try again.", 502, out);

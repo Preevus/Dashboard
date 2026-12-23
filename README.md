@@ -23,6 +23,14 @@ Next.js 16 dashboard using the Salt design system (`@salt-ds/core`, `@salt-ds/th
 | US Treasury daily rates | `ust:nominal/10_yr` (also `real`, `bill`, `long_term`, `real_long_term`), straight from home.treasury.gov CSV | none |
 | Bank of England | `boe:IUDBEDR` (any IADB series code), IADB CSV from bankofengland.co.uk. Endpoint pattern follows public client libraries, not tested from the build sandbox | none |
 | IMF | `imf:WEO/AUS.NGDP_RPCH.A` (WEO, ER or EER), SDMX CSV from api.imf.org. Forecast years are left out of single series | none |
+| World Bank | `worldbank:AUS/NY.GDP.MKTP.KD.ZG` (country, indicator), yearly. Australian output is counted in years ending 30 June | none |
+| BIS | `bis:WS_TC/Q.AU.H.A.M.770.A`, SDMX CSV from stats.bis.org | none |
+| Eurostat | `eurostat:une_rt_m/geo=EA21&s_adj=SA&age=TOTAL&sex=T&unit=PC_ACT` (dataset, then one value for every part) | none |
+| Bank of Canada | `boc:V39079` (Valet API) | none |
+| OECD | `oecd:OECD.SDD.STES,DSD_STES@DF_CLI/AUS.M.LI.IX._Z.AA.IX._Z.H`, 60 downloads an hour | none |
+| US EIA | `eia:PET.RWTC.D`. Asked straight from the browser (`src/lib/eia.ts`), because the EIA refuses servers | your free key |
+| US BLS | `bls:LNS14000000`. 10 years and 25 requests a day without a key, 20 years and 500 a day with one | optional |
+| US BEA | `bea:T10106/Q/A191RX` (table, A Q or M, series code). Dollar amounts are given in billions | your free key |
 | EODHD | generic proxy `?path=/eod/IBM.US` with your free token. Free plan: 20 calls a day, 1 year of end of day history. Third bar source | your free token |
 | OpenFIGI | POST `/v3/mapping` only. `/identifiers` page maps tickers, ISIN, CUSIP and SEDOL to FIGI | optional |
 | Bond yield solver | `/bonds`, pure TypeScript in `src/lib/bond.ts`. Yield from price, price from yield, duration, convexity, DV01 | none |
@@ -44,9 +52,16 @@ Every number is checked against a second, independent source, and the result is 
 | Treasury 10y, 2y and real 10y `ust:` | FRED `DGS10`, `DGS2`, `DFII10` | 0.02 percentage points. Both trace back to Treasury, so this catches transcription and transport errors only |
 | BoE USD per GBP `boe:XUDLUSS` | FRED `DEXUSUK` (Federal Reserve H.10) | 0.5% |
 | Euro area HICP `ecb:HICP/M.U2.N.000000.4D0.INX` | FRED `CP0000EZ19M086NEST` (Eurostat), as year on year % | 0.2 percentage points |
+| BLS prices and jobs, BEA GDP and spending, EIA energy, BIS debt and house prices | the FRED copy of the same series | 0.1% or 0.05 percentage points (BIS 0.2). Same publisher, so this catches copying errors and late updates only |
+| Bank of Canada AUD/CAD | RBA `F11.1/FXRCD` | 0.5% |
+| Bank of Canada CAD/USD | FRED `DEXCAUS`, turned over | 0.5% |
+| Canadian consumer prices | OECD, as year on year % | 0.1 percentage points |
+| Euro area unemployment (Eurostat) | OECD | 0.15 percentage points |
+| Australian unemployment (OECD) | RBA `H5/GLFSURSA` | 0.1 percentage points |
+| US and Chinese growth (World Bank) | IMF | 0.3 percentage points |
 | ABS, SEC, FINRA, BoE Bank Rate, other FRED series | no free independent second source configured, labelled "single source" | n/a |
 
-Pairs live in `src/lib/crosscheck.ts`. The FRED IDs were confirmed to exist and be fresh through the FRED connector. `/api/verify?ref=...` returns the series, its pair and the check.
+Pairs live in `src/lib/check-pairs.ts`. `/api/verify` takes one `x-key-<source>` header per source, so no source receives another one's key. The FRED IDs were confirmed to exist and be fresh through the FRED connector. `/api/verify?ref=...` returns the series, its pair and the check.
 
 ## Free tiers only
 
@@ -67,7 +82,7 @@ FINRA data loads without a login. A saved `CLIENT_ID:CLIENT_SECRET` is used when
 
 Vercel project `finresearch-dashboard` is connected to this repository and tracks `claude/busy-cerf-kpus5t` for production. Every push to that branch builds and deploys.
 
-Server variables (Vercel, all environments): `SEC_USER_AGENT` (a name and contact for SEC fair access), optional `CLERK_SECRET_KEY`, `SENTRY_AUTH_TOKEN`, `OPTIMISER_URL`, `SERVICE_TOKEN`, `NEXT_PUBLIC_SERVICE_ENABLED`. Provider keys (Finnhub, Massive, Alpha Vantage, FinImpulse, EODHD, FRED, FINRA, OpenFIGI) are entered in the Vault page and never stored on the server.
+Server variables (Vercel, all environments): `SEC_USER_AGENT` (a name and contact for SEC fair access), optional `CLERK_SECRET_KEY`, `SENTRY_AUTH_TOKEN`, `OPTIMISER_URL`, `SERVICE_TOKEN`, `NEXT_PUBLIC_SERVICE_ENABLED`. Provider keys (Finnhub, Massive, Alpha Vantage, FinImpulse, EODHD, FRED, FINRA, OpenFIGI, EIA, BLS, BEA) are entered in the Vault page and never stored on the server.
 
 ## Analysis pages
 

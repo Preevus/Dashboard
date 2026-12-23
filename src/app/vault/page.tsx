@@ -9,6 +9,7 @@ import { PROVIDERS } from "@/lib/providers";
 /** What each key opens up, in the order it is most useful. */
 const OPENS: Record<string, string> = {
   fred: "US economy, US consumer health, sentiment score, most US figures in Macro", massive: "Share prices in Chart studio and Portfolio lab", alphavantage: "Company figures, and share prices as a backup", finra: "Short selling",
+  bea: "US GDP, spending and saving straight from the source", eia: "Oil, petrol and gas prices", bls: "More history and your own daily limit for US prices and jobs. Works without a key",
   finimpulse: "A second source for prices and analyst targets", eodhd: "Share prices as a backup", finnhub: "A second source for the latest share price", openfigi: "Faster code look ups. Works without a key",
 };
 const ORDER = Object.keys(OPENS);
@@ -63,7 +64,7 @@ export default function VaultPage() {
               <FormField>
                 <FormFieldLabel>{p.label}</FormFieldLabel>
                 <Input inputProps={{ type: kind, autoComplete: "off", placeholder: v.keys[p.id] ? "Saved. Paste here to replace it" : "" }} value={draft[p.id] ?? ""} onChange={(e) => setDraft((d) => ({ ...d, [p.id]: (e.target as HTMLInputElement).value }))} />
-                <FormFieldHelperText>{OPENS[p.id] ? `Opens: ${OPENS[p.id]}.` : ""}{p.id === "finra" ? " Optional: the page works without it. Enter it as CLIENT_ID:CLIENT_SECRET." : ""}</FormFieldHelperText>
+                <FormFieldHelperText>{OPENS[p.id] ? `Opens: ${OPENS[p.id]}.` : ""}{p.keyUrl && <> <a href={p.keyUrl} target="_blank" rel="noreferrer">Get a free key</a></>}{p.id === "finra" ? " Optional: the page works without it. Enter it as CLIENT_ID:CLIENT_SECRET." : ""}</FormFieldHelperText>
               </FormField>
             </div>
           ))}</div>
@@ -75,7 +76,7 @@ export default function VaultPage() {
       )}
       {v.hasVault && <div><Button sentiment="negative" appearance="bordered" onClick={() => { if (confirm("Delete the vault and every key in it from this browser? This cannot be undone.")) { v.wipe(); setPass(""); setErr(null); setDraft({}); setMsg("Vault deleted from this browser."); } }}>Delete vault</Button></div>}
       <details className="source"><summary>How your keys are protected</summary>
-        <p>Keys are encrypted in this browser with AES-GCM. The encryption key is worked out from your passphrase with PBKDF2 and 310,000 rounds. A key leaves the browser only with a request that needs it, in a header, and the server neither stores nor logs it.</p>
+        <p>Keys are encrypted in this browser with AES-GCM. The encryption key is worked out from your passphrase with PBKDF2 and 310,000 rounds. A key leaves the browser only with a request that needs it, in a header, and the server neither stores nor logs it. The EIA key is the exception: your browser sends it straight to the EIA, because the EIA only answers browsers.</p>
       </details>
     </div>
   );

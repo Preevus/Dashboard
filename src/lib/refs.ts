@@ -8,6 +8,13 @@ import { ecbSeries } from "./adapters/ecb";
 import { ustSeries } from "./adapters/ust";
 import { boeSeries } from "./adapters/boe";
 import { imfSeries } from "./adapters/imf";
+import { worldbankSeries } from "./adapters/worldbank";
+import { bisSeries } from "./adapters/bis";
+import { eurostatSeries } from "./adapters/eurostat";
+import { bocSeries } from "./adapters/boc";
+import { oecdSeries } from "./adapters/oecd";
+import { blsSeries } from "./adapters/bls";
+import { beaSeries } from "./adapters/bea";
 
 export const REF_EXAMPLES = {
   fred: "fred:DFF",
@@ -19,6 +26,14 @@ export const REF_EXAMPLES = {
   ust: "ust:nominal/10_yr",
   boe: "boe:IUDBEDR",
   imf: "imf:WEO/AUS.NGDP_RPCH.A",
+  worldbank: "worldbank:AUS/NY.GDP.MKTP.KD.ZG",
+  bis: "bis:WS_TC/Q.AU.H.A.M.770.A",
+  eurostat: "eurostat:une_rt_m/geo=EA21&s_adj=SA&age=TOTAL&sex=T&unit=PC_ACT",
+  boc: "boc:V39079",
+  oecd: "oecd:OECD.SDD.STES,DSD_STES@DF_CLI/AUS.M.LI.IX._Z.AA.IX._Z.H",
+  eia: "eia:PET.RWTC.D",
+  bls: "bls:LNS14000000",
+  bea: "bea:T10106/Q/A191RX",
 } as const;
 
 export type Parsed =
@@ -26,9 +41,10 @@ export type Parsed =
   | { source: "rba"; table: string; id: string }
   | { source: "finra"; group: string; name: string; measure: string; symbol?: string }
   | { source: "sec"; company: string; taxonomy: string; tag: string; freq: "Q" | "A"; unit?: string }
-  | { source: "abs" | "ecb" | "imf"; flow: string; key: string }
+  | { source: "abs" | "ecb" | "imf" | "worldbank" | "bis" | "eurostat" | "oecd"; flow: string; key: string }
   | { source: "ust"; kind: string; tenor: string }
-  | { source: "boe"; code: string };
+  | { source: "boe" | "boc" | "eia" | "bls"; code: string }
+  | { source: "bea"; table: string; freq: string; code: string };
 
 export function parseRef(raw: string): Parsed {
   const i = raw.indexOf(":");
@@ -54,7 +70,7 @@ export function parseRef(raw: string): Parsed {
     const q = new URLSearchParams(qs);
     return { source, company: m[1], taxonomy: m[2], tag: m[3], freq: q.get("freq")?.toUpperCase() === "A" ? "A" : "Q", unit: q.get("unit") ?? undefined };
   }
-  if (source === "abs" || source === "ecb" || source === "imf") {
+  if (source === "abs" || source === "ecb" || source === "imf" || source === "worldbank" || source === "bis" || source === "eurostat" || source === "oecd") {
     const m = /^([^/]+)\/(.+)$/.exec(loc);
     if (!m) throw new SourceError("bad_ref", `${source.toUpperCase()} refs look like ${REF_EXAMPLES[source]}.`, 400);
     return { source, flow: m[1], key: m[2] };
@@ -64,8 +80,13 @@ export function parseRef(raw: string): Parsed {
     if (!m) throw new SourceError("bad_ref", `Treasury refs look like ${REF_EXAMPLES.ust}.`, 400);
     return { source, kind: m[1], tenor: m[2] };
   }
-  if (source === "boe") return { source, code: loc };
-  throw new SourceError("bad_ref", `Unknown source '${source}'. Series refs support fred, rba, finra, sec, abs, ecb, ust, boe and imf.`, 400);
+  if (source === "bea") {
+    const m = /^([^/]+)\/([^/]+)\/([^/]+)$/.exec(loc);
+    if (!m) throw new SourceError("bad_ref", `BEA refs look like ${REF_EXAMPLES.bea}.`, 400);
+    return { source, table: m[1].toUpperCase(), freq: m[2].toUpperCase(), code: m[3].toUpperCase() };
+  }
+  if (source === "boe" || source === "boc" || source === "eia" || source === "bls") return { source, code: loc };
+  throw new SourceError("bad_ref", `Unknown source '${source}'. Series refs support ${Object.keys(REF_EXAMPLES).join(", ")}.`, 400);
 }
 
 export async function resolveRef(raw: string, key?: string): Promise<Series> {
@@ -78,5 +99,14 @@ export async function resolveRef(raw: string, key?: string): Promise<Series> {
   if (p.source === "ust") return ustSeries(p.kind, p.tenor);
   if (p.source === "boe") return boeSeries(p.code);
   if (p.source === "imf") return imfSeries(p.flow, p.key);
-  return ecbSeries(p.flow, p.key);
+  if (p.source === "worldbank") return worldbankSeries(p.flow, p.key);
+  if (p.source === "bis") return bisSeries(p.flow, p.key);
+  if (p.source === "eurostat") return eurostatSeries(p.flow, p.key);
+  if (p.source === "oecd") return oecdSeries(p.flow, p.key);
+  if (p.source === "boc") return bocSeries(p.code);
+  if (p.source === "eia") throw new SourceError("browser_only", "The EIA only answers web browsers, so open this series on the Macro or Compare page.", 400);
+  if (p.source === "bls") return blsSeries(p.code.toUpperCase(), key);
+  if (p.source === "bea") return beaSeries(p.table, p.freq, p.code, key);
+  if (p.source === "ecb") return ecbSeries(p.flow, p.key);
+  throw new SourceError("bad_ref", `Unknown source in "${raw}".`, 400);
 }

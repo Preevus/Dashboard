@@ -38,7 +38,8 @@ export function finishSeries(s: Omit<Series, "latest" | "freshness" | "retrieved
 /** Frequency code from the median gap between observations. Used where a source gives no frequency (FRED CSV export). */
 export function inferFrequency(points: Point[]): string | undefined {
   if (points.length < 3) return undefined;
-  const t = points.slice(-60).map((p) => Date.parse(p.date));
+  // Some sources list the newest first.
+  const t = points.map((p) => Date.parse(p.date)).sort((a, b) => a - b).slice(-60);
   const gaps = t.slice(1).map((x, i) => (x - t[i]) / 86_400_000).sort((a, b) => a - b);
   const g = gaps[Math.floor(gaps.length / 2)];
   return g <= 4 ? "D" : g <= 10 ? "W" : g <= 35 ? "M" : g <= 100 ? "Q" : g <= 200 ? "SA" : "A";

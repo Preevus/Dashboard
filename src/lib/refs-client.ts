@@ -1,5 +1,5 @@
 /** Browser safe: returns the provider id for a series ref without importing the server adapters. */
-const SOURCES = ["fred", "rba", "finra", "sec", "abs", "ecb", "ust", "boe", "imf"] as const;
+const SOURCES = ["fred", "rba", "finra", "sec", "abs", "ecb", "ust", "boe", "imf", "worldbank", "bis", "eurostat", "boc", "oecd", "eia", "bls", "bea"] as const;
 export function parseRef(ref: string): (typeof SOURCES)[number] {
   const source = ref.split(":")[0].toLowerCase();
   const hit = SOURCES.find((s) => s === source);

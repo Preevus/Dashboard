@@ -12,10 +12,16 @@ export interface Provider {
   keyPrefix?: string;
   /** a path that proves the provider is reachable, used by the health table */
   healthPath: string;
+  /** A series to ask for in the health test instead of healthPath, for sources that hide a refusal inside a normal reply. */
+  healthRef?: string;
+  /** Answers without a key, only with less history or lower limits. */
+  keyOptional?: boolean;
+  /** Where to get the free key. */
+  keyUrl?: string;
   enabled: boolean;
   note?: string;
   /** custom adapters (normalised series) live behind ?series=ref */
-  adapter?: "fred" | "rba" | "finra" | "sec" | "abs" | "ecb" | "ust" | "boe" | "imf";
+  adapter?: "fred" | "rba" | "finra" | "sec" | "abs" | "ecb" | "ust" | "boe" | "imf" | "worldbank" | "bis" | "eurostat" | "boc" | "oecd" | "eia" | "bls" | "bea";
   /** Reply format to ask for, where the default gives an awkward one. */
   accept?: string;
   /** Edge cache seconds for keyless responses (blueprint 7.3). Keyed responses are always private, no-store. */
@@ -38,7 +44,7 @@ export const PROVIDERS: Record<string, Provider> = {
   },
   finra: {
     ttl: 3600, id: "finra", label: "FINRA", hosts: ["api.finra.org", "ews.fip.finra.org"], base: "https://api.finra.org",
-    auth: "custom", healthPath: "/metadata/group/otcMarket/name/regShoDaily", enabled: true, adapter: "finra",
+    auth: "custom", healthPath: "/metadata/group/otcMarket/name/regShoDaily", healthRef: "finra:otcMarket/regShoDaily/short_ratio?symbol=AAPL", keyOptional: true, enabled: true, adapter: "finra",
     keyHelp: "Optional. FINRA answers without a login. Key format CLIENT_ID:CLIENT_SECRET from a free Public credential in the FINRA API Console. Non-commercial use, credit FINRA.",
   },
   treasury: {
@@ -93,6 +99,46 @@ export const PROVIDERS: Record<string, Provider> = {
     auth: "none", healthPath: "/sdmx/2.1/data/IMF.RES,WEO/AUS.PPPEX.A?startPeriod=2026&endPeriod=2026&detail=dataonly", enabled: true, adapter: "imf", accept: "text/csv",
     note: "Keyless. World Economic Outlook and exchange rates from the International Monetary Fund.",
   },
+  worldbank: {
+    ttl: 86400, id: "worldbank", label: "World Bank", hosts: ["api.worldbank.org"], base: "https://api.worldbank.org/v2",
+    auth: "none", healthPath: "/country/AUS?format=json", healthRef: "worldbank:AUS/NY.GDP.MKTP.KD.ZG", enabled: true, adapter: "worldbank",
+    note: "Keyless. Yearly figures for every country.",
+  },
+  bis: {
+    ttl: 86400, id: "bis", label: "BIS", hosts: ["stats.bis.org"], base: "https://stats.bis.org/api/v1",
+    auth: "none", healthPath: "/data/WS_CBPOL/D.AU?lastNObservations=1&format=csv", healthRef: "bis:WS_TC/Q.AU.H.A.M.770.A", enabled: true, adapter: "bis",
+    note: "Keyless. Debt and house prices from the Bank for International Settlements.",
+  },
+  eurostat: {
+    ttl: 43200, id: "eurostat", label: "Eurostat", hosts: ["ec.europa.eu"], base: "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0",
+    auth: "none", healthPath: "/data/une_rt_m?geo=EA21&s_adj=SA&age=TOTAL&sex=T&unit=PC_ACT&lastTimePeriod=1", healthRef: "eurostat:une_rt_m/geo=EA21&s_adj=SA&age=TOTAL&sex=T&unit=PC_ACT", enabled: true, adapter: "eurostat",
+    note: "Keyless. Official statistics of the European Union.",
+  },
+  boc: {
+    ttl: 21600, id: "boc", label: "Bank of Canada", hosts: ["www.bankofcanada.ca"], base: "https://www.bankofcanada.ca/valet",
+    auth: "none", healthPath: "/observations/V39079/json?recent=1", healthRef: "boc:V39079", enabled: true, adapter: "boc",
+    note: "Keyless. Canadian rates, prices and currencies.",
+  },
+  oecd: {
+    ttl: 86400, id: "oecd", label: "OECD", hosts: ["sdmx.oecd.org"], base: "https://sdmx.oecd.org/public/rest",
+    auth: "none", healthPath: "/data/OECD.SDD.STES,DSD_STES@DF_CLI,/AUS.M.LI.IX._Z.AA.IX._Z.H?lastNObservations=1", healthRef: "oecd:OECD.SDD.STES,DSD_STES@DF_CLI/AUS.M.LI.IX._Z.AA.IX._Z.H", enabled: true, adapter: "oecd",
+    note: "Keyless. The OECD allows 60 downloads an hour.",
+  },
+  eia: {
+    ttl: 21600, id: "eia", label: "US EIA (energy)", hosts: ["api.eia.gov"], base: "https://api.eia.gov/v2",
+    auth: "query", keyName: "api_key", healthPath: "/seriesid/PET.RWTC.D?length=1", healthRef: "eia:PET.RWTC.D", enabled: true, adapter: "eia",
+    keyUrl: "https://www.eia.gov/opendata/register.php", keyHelp: "Free EIA key, sent to your email after you register.",
+  },
+  bls: {
+    ttl: 43200, id: "bls", label: "US BLS (prices and jobs)", hosts: ["api.bls.gov"], base: "https://api.bls.gov/publicAPI/v2",
+    auth: "query", keyName: "registrationkey", healthPath: "/timeseries/data/LNS14000000", healthRef: "bls:LNS14000000", keyOptional: true, enabled: true, adapter: "bls",
+    keyUrl: "https://data.bls.gov/registrationEngine/", keyHelp: "Optional. Works without a key up to a small shared daily limit.",
+  },
+  bea: {
+    ttl: 43200, id: "bea", label: "US BEA (GDP and spending)", hosts: ["apps.bea.gov"], base: "https://apps.bea.gov/api",
+    auth: "query", keyName: "UserID", healthPath: "/data?method=GetDatasetList&ResultFormat=JSON", healthRef: "bea:T10106/Q/A191RX", enabled: true, adapter: "bea",
+    keyUrl: "https://apps.bea.gov/API/signup/", keyHelp: "Free BEA key, sent to your email after you register.",
+  },
   cftc: {
     ttl: 21600, id: "cftc", label: "CFTC futures positioning", hosts: ["publicreporting.cftc.gov"], base: "https://publicreporting.cftc.gov/resource",
     auth: "none", healthPath: "/gpe5-46if.json?$limit=1", enabled: true,
@@ -106,7 +152,7 @@ export const PROVIDERS: Record<string, Provider> = {
   },
   openfigi: {
     ttl: 0, id: "openfigi", label: "OpenFIGI", hosts: ["api.openfigi.com"], base: "https://api.openfigi.com",
-    auth: "header", keyName: "X-OPENFIGI-APIKEY", healthPath: "/schema", enabled: true, postPaths: ["/v3/mapping"],
+    auth: "header", keyName: "X-OPENFIGI-APIKEY", healthPath: "/schema", keyOptional: true, enabled: true, postPaths: ["/v3/mapping"],
     note: "Free. Works without a key at a lower rate limit (25 requests a minute, 10 jobs per request). A free key raises it.",
     keyHelp: "Optional OpenFIGI API key.",
   },
