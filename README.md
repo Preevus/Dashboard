@@ -40,7 +40,7 @@ Price sources in order: Massive, Alpha Vantage, FinImpulse, then yfinance if the
 
 ## Two source verification
 
-Every number is checked against a second, independent source, and the result is shown next to it (`VerifyPill`). Statuses are explicit: verified, minor differences, sources disagree, single source, second source failed, no overlapping dates. A missing or failed second source is never counted as agreement.
+Where a free second source is set up, a series is checked against it and the result is shown next to it (`VerifyPill`). A match reads "Verified by two sources" when the two are independent, such as exchange rates set by two central banks. It reads "Matches, but not an independent check" when both start from the same publisher, or when independence is not confirmed. Each pair in `src/lib/check-pairs.ts` sets this in `origin`. Statuses are explicit: verified, minor differences, sources disagree, single source, second source failed, no overlapping dates. A missing or failed second source is never counted as agreement.
 
 | Series | Checked against | Tolerance |
 |---|---|---|

@@ -11,6 +11,7 @@ vi.mock("@/lib/refs", () => ({ resolveRef: vi.fn() }));
 import { resolveRef } from "@/lib/refs";
 import { verifyRef } from "@/lib/crosscheck";
 import { SourceError } from "@/lib/series";
+import { checkLabel } from "@/lib/verify";
 
 describe("verifyRef", () => {
   it("verifies RBA FX against FRED", async () => {
@@ -18,7 +19,17 @@ describe("verifyRef", () => {
       r.startsWith("rba") ? mk("rba:F11.1/FXRUSD", { "2026-12-10": 0.652, "2026-12-11": 0.653 }) : mk("fred:DEXUSAL", { "2026-12-10": 0.6523, "2026-12-11": 0.6528 }));
     const out = await verifyRef("rba:F11.1/FXRUSD");
     expect(out.check.status).toBe("verified");
+    expect(out.check.origin).toBe("independent");
+    expect(checkLabel(out.check)).toBe("Verified by two sources");
     expect(out.secondary?.ref).toBe("fred:DEXUSAL");
+  });
+  it("marks BEA GDP against FRED GDPC1 as not an independent check", async () => {
+    vi.mocked(resolveRef).mockImplementation(async (r) =>
+      r.startsWith("bea") ? mk("bea:T10106/Q/A191RX", { "2026-04-01": 24000.5, "2026-07-01": 24200 }) : mk("fred:GDPC1", { "2026-04-01": 24000.5, "2026-07-01": 24200 }));
+    const out = await verifyRef("bea:T10106/Q/A191RX");
+    expect(out.check.status).toBe("verified");
+    expect(out.check.origin).toBe("shared");
+    expect(checkLabel(out.check)).toBe("Matches, but not an independent check");
   });
   it("disputes when the sources disagree", async () => {
     vi.mocked(resolveRef).mockImplementation(async (r) =>
