@@ -8,6 +8,6 @@ Sentry.init({
   tracesSampleRate: 0.1,
   dataCollection: { userInfo: false, cookies: false, httpBodies: [], urlQueryParams: false, httpHeaders: { request: false, response: false }, genAI: { inputs: false, outputs: false }, databaseQueryData: false, queues: false, graphQL: { document: false, variables: false } },
   beforeSend: (e) => scrubEvent(e),
-  beforeSendTransaction: (e) => redactDeep(e),
+  beforeSendSpan: (s) => redactDeep(s),
   beforeBreadcrumb: (b) => redactDeep(b),
 });

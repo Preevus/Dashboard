@@ -1,7 +1,7 @@
 // Remove anything that could carry a BYOK key before an event leaves the app.
 const SECRET = /(x-provider-key|x-key-|registrationkey|userid|api[_-]?key|apikey|authorization|token|secret)/i;
 
-const IN_TEXT = /([?&](?:api_?key|registrationkey|userid|api_token|token)=)[^&\s"'#]+/gi;
+const IN_TEXT = /((?:^|[?&])(?:api_?key|registrationkey|userid|api_token|token)=)[^&\s"'#]+/gi;
 /** Blank out a key inside a web address. */
 export const redact = (text: string) => text.replace(IN_TEXT, "$1[Filtered]");
 /** The same, for every piece of text inside an object. Used on whatever the error and usage tools are about to send. */

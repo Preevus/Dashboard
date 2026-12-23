@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CATALOG, readChange, startMeasure } from "@/lib/catalog";
 import { findPair, keyHeaders, missingKey, PAIRS } from "@/lib/check-pairs";
@@ -86,6 +87,8 @@ describe("eight new sources", () => {
   it("blanks keys in web addresses before error and usage tools send them", () => {
     const e = { breadcrumbs: [{ data: { url: "https://api.eia.gov/v2/x?length=1&api_key=ABC123&y=2" } }], spans: [{ description: "GET https://apps.bea.gov/api/data?UserID=ABC123&a=1 registrationkey", data: { "http.query": "?registrationkey=ABC123" } }] };
     expect(JSON.stringify(redactDeep(e))).not.toContain("ABC123");
+    // Performance records keep the part after the question mark on its own.
+    expect(JSON.stringify(redactDeep({ name: "GET", attributes: { "url.query": "UserID=ABC123&method=GetData", "url.full": "https://a.b/c?x=1&api_key=ABC123" } }))).not.toContain("ABC123");
     expect(redact("https://x.y/z?ref=eia:PET&n=1")).toBe("https://x.y/z?ref=eia:PET&n=1");
   });
   it("sees monthly data as monthly even when the newest comes first", () => {
@@ -153,5 +156,12 @@ describe("keys and checks", () => {
     expect(startMeasure("bls:CUSR0000SA0")).toBe("yoy");
     expect(startMeasure(CATALOG.flatMap((g) => g.items).find((i) => i.label.startsWith("Australian leading"))!.ref)).toBe("level");
     expect(startMeasure(CATALOG.flatMap((g) => g.items).find((i) => i.label === "Euro area house prices")!.ref)).toBe("yoy");
+  });
+  it("wires the key blanking into the hook that Sentry really calls", () => {
+    for (const f of ["src/instrumentation-client.ts", "src/sentry.server.config.ts", "src/sentry.edge.config.ts"]) {
+      const text = readFileSync(f, "utf8");
+      expect(text).toContain("beforeSendSpan: (s) => redactDeep(s)");
+      expect(text).not.toContain("beforeSendTransaction");
+    }
   });
 });
