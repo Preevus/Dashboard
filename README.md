@@ -18,7 +18,7 @@ Next.js 16 dashboard using the Salt design system (`@salt-ds/core`, `@salt-ds/th
 | SEC EDGAR | `sec:AAPL/us-gaap/Assets?freq=Q` (XBRL companyconcept) | server `SEC_USER_AGENT` |
 | FINRA | `finra:otcMarket/regShoDaily/short_ratio?symbol=AAPL` | none, or your `CLIENT_ID:CLIENT_SECRET` |
 | Finnhub, Massive, Alpha Vantage | generic proxy `?path=` with your key | your key |
-| CBOE | generic proxy `?path=` (path unverified) | none |
+| CBOE | generic proxy `?path=`, daily VIX history | none |
 | yfinance | `services/optimiser` (Cloud Run), last failover tier | server `SERVICE_TOKEN` |
 | US Treasury daily rates | `ust:nominal/10_yr` (also `real`, `bill`, `long_term`, `real_long_term`), straight from home.treasury.gov CSV | none |
 | Bank of England | `boe:IUDBEDR` (any IADB series code), IADB CSV from bankofengland.co.uk. Endpoint pattern follows public client libraries, not tested from the build sandbox | none |

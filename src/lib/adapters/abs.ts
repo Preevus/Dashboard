@@ -10,6 +10,11 @@ export async function absSeries(flow: string, key: string): Promise<Series> {
   if (!FLOW_RE.test(flow) || !KEY_RE.test(key) || !key) throw new SourceError("bad_ref", "ABS refs look like abs:CPI/1.10001.10.50.Q (dataflow/key).", 400);
   const r = await upstream(`https://data.api.abs.gov.au/rest/data/${encodeURIComponent(flow)}/${key}?format=csvfilewithlabels&lastNObservations=400`, { headers: { Accept: "text/csv" } }, 40000);
   if (r.status === 404) throw new SourceError("not_found", `ABS has no data for ${flow}/${key}.`, 404);
+  if (r.status === 503) {
+    // The ABS puts up a notice when it takes its services offline. 9am AEDT is 8am AEST.
+    const back = /9am 4 January 2027 AEDT/.test(await r.text()) ? "It expects to be back at 8am AEST on 4 January 2027." : "Try again later.";
+    throw new SourceError("abs_offline", `The ABS has taken its data service offline (HTTP 503). ${back}`, 502);
+  }
   if (!r.ok) throw new SourceError("abs_rejected", `ABS returned HTTP ${r.status}.`, 502);
   const rows = parseCsv(await r.text());
   const head = rows[0] ?? [];

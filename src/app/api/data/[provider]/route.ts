@@ -80,6 +80,7 @@ async function forward(req: NextRequest, p: Provider, method: "GET" | "POST", bo
     });
   } catch (e) {
     if (e instanceof SourceError) return NextResponse.json(e.toJSON(), { status: e.status, headers: { "Cache-Control": "no-store" } });
+    if ((e as Error).name === "AbortError") return fail(504, "upstream_timeout", "The source did not answer within 20 seconds. Try again shortly.");
     return fail(502, "upstream_unreachable", `Upstream request failed: ${(e as Error).message}`);
   }
 }

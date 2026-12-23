@@ -12,7 +12,7 @@ import { snapshot } from "@/lib/audit";
 import { proxyFetch } from "@/lib/client-fetch";
 import { eiaSeries } from "@/lib/eia";
 import { redact, redactDeep } from "@/lib/scrub";
-import { inferFrequency, type Series } from "@/lib/series";
+import { inferFrequency, upstream, type Series } from "@/lib/series";
 import { loadChecked } from "@/lib/verify-client";
 
 let calls: { url: string; headers: Record<string, string> }[] = [];
@@ -163,5 +163,16 @@ describe("keys and checks", () => {
       expect(text).toContain("beforeSendSpan: (s) => redactDeep(s)");
       expect(text).not.toContain("beforeSendTransaction");
     }
+  });
+  it("tests each source with something a page really uses", () => {
+    expect(PROVIDERS.cboe.healthPath).toContain("VIX_History.csv");
+    expect(readFileSync("src/lib/sentiment-load.ts", "utf8")).toContain(PROVIDERS.cboe.healthPath);
+    for (const id of ["ecb", "abs"]) expect(readFileSync("src/lib/catalog.ts", "utf8")).toContain(PROVIDERS[id].healthRef);
+  });
+  it("says when the ABS expects to be back, in AEST, and names a slow source plainly", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("back online from 9am 4 January 2027 AEDT.", { status: 503 })));
+    await expect(resolveRef("abs:CPI/1.10001.10.50.Q")).rejects.toMatchObject({ code: "abs_offline", message: expect.stringContaining("8am AEST on 4 January 2027") });
+    vi.stubGlobal("fetch", vi.fn((_u: unknown, o: RequestInit) => new Promise((_r, no) => o.signal!.addEventListener("abort", () => no(new DOMException("aborted", "AbortError"))))));
+    await expect(upstream("https://a.b/c", {}, 20)).rejects.toMatchObject({ code: "upstream_timeout" });
   });
 });

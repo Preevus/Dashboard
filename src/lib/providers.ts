@@ -53,12 +53,12 @@ export const PROVIDERS: Record<string, Provider> = {
   },
   ecb: {
     ttl: 86400, id: "ecb", label: "ECB Data Portal", hosts: ["data-api.ecb.europa.eu"], base: "https://data-api.ecb.europa.eu/service",
-    auth: "none", healthPath: "/data/EXR/D.USD.EUR.SP00.A?lastNObservations=1&format=jsondata", enabled: true, adapter: "ecb",
+    auth: "none", healthPath: "/data/EXR/D.USD.EUR.SP00.A?lastNObservations=1&format=jsondata", healthRef: "ecb:EXR/D.USD.EUR.SP00.A", enabled: true, adapter: "ecb",
   },
   cboe: {
-    ttl: 15, id: "cboe", label: "CBOE delayed quotes", hosts: ["cdn.cboe.com", "cdn-api.cboe.com"], base: "https://cdn.cboe.com",
-    auth: "none", healthPath: "/api/global/delayed_quotes/options/SPY.json", enabled: true,
-    note: "Delayed option quotes.",
+    ttl: 15, id: "cboe", label: "CBOE (VIX)", hosts: ["cdn.cboe.com", "cdn-api.cboe.com"], base: "https://cdn.cboe.com",
+    auth: "none", healthPath: "/api/global/us_indices/daily_prices/VIX_History.csv", enabled: true,
+    note: "Keyless. Daily VIX history. CBOE blocks servers from its option quotes, and no page uses them.",
   },
   massive: {
     ttl: 300, id: "massive", label: "Massive", hosts: ["api.massive.com"], base: "https://api.massive.com",
@@ -81,7 +81,7 @@ export const PROVIDERS: Record<string, Provider> = {
   },
   abs: {
     ttl: 86400, id: "abs", label: "ABS Data API", hosts: ["data.api.abs.gov.au"], base: "https://data.api.abs.gov.au/rest",
-    auth: "none", healthPath: "/dataflow?detail=allstubs", enabled: true, adapter: "abs",
+    auth: "none", healthPath: "/dataflow?detail=allstubs", healthRef: "abs:CPI/1.10001.10.50.Q", enabled: true, adapter: "abs",
     note: "Keyless SDMX. The separate ABS Indicator API needs a key and is not used.",
   },
   ust: {

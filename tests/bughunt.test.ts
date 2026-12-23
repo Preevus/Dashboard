@@ -67,7 +67,7 @@ describe("slow and missing sources", () => {
   it("gives up when a source stalls after its headers", async () => {
     const server: Server = createServer((_, res) => { res.writeHead(200); res.write("a"); });
     await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
-    try { await expect(upstream(`http://127.0.0.1:${(server.address() as AddressInfo).port}`, {}, 200)).rejects.toThrow("Upstream request failed"); }
+    try { await expect(upstream(`http://127.0.0.1:${(server.address() as AddressInfo).port}`, {}, 200)).rejects.toMatchObject({ code: "upstream_timeout" }); }
     finally { server.closeAllConnections(); server.close(); }
   });
   it("reports a missing Treasury year instead of a cut short series", async () => {

@@ -92,6 +92,7 @@ export async function upstream(url: string, init: RequestInit = {}, timeoutMs = 
     const body = await r.arrayBuffer();
     return new Response(body.byteLength ? body : null, { status: r.status, headers: r.headers });
   } catch (e) {
+    if (ctl.signal.aborted) throw new SourceError("upstream_timeout", `The source did not answer within ${Math.round(timeoutMs / 1000)} seconds. Try again shortly.`, 504);
     const cause = (e as { cause?: { code?: string; message?: string } }).cause;
     const why = cause?.code ?? cause?.message;
     throw new SourceError("upstream_unreachable", `Upstream request failed: ${(e as Error).message}${why ? ` (${why})` : ""}`, 502);
