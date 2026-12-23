@@ -1,4 +1,4 @@
-// Two source verification. Every number the dashboard shows should have been compared with an independent source.
+// Two source verification. Numbers are compared with a second source where a free one exists, and the label says whether it is independent.
 // Pure functions only, so the rules are testable. Statuses are explicit: a second source that is missing or failed
 // is reported as such and is never counted as agreement.
 export type VerifyStatus = "verified" | "minor_diff" | "disputed" | "single_source" | "second_source_failed" | "no_overlap";
@@ -31,9 +31,9 @@ export const LABEL: Record<VerifyStatus, string> = {
   no_overlap: "No overlapping dates, not verified",
 };
 
-/** Label for a check pill. Shared-origin matches say so instead of claiming two independent sources. */
+/** Label for a check pill. "shared" covers copies of one source and pairs whose independence is not confirmed, so the wording claims neither. */
 export function checkLabel(c: Pick<Check, "status" | "origin">): string {
-  if (c.status === "verified" && c.origin === "shared") return "Matches a copy of the same data";
+  if (c.status === "verified" && c.origin === "shared") return "Matches, but not an independent check";
   return LABEL[c.status];
 }
 

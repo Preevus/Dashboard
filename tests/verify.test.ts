@@ -63,7 +63,7 @@ describe("helpers", () => {
   it("labels shared-origin matches honestly and leaves other states alone", () => {
     const a = series(5, () => 100);
     const b = series(5, () => 105);
-    expect(checkLabel(compareSeries("A", "B", a, a, { rel: 0.005 }, 60, "n", "shared"))).toBe("Matches a copy of the same data");
+    expect(checkLabel(compareSeries("A", "B", a, a, { rel: 0.005 }, 60, "n", "shared"))).toBe("Matches, but not an independent check");
     expect(checkLabel(compareSeries("A", "B", a, a, { rel: 0.005 }, 60, "n", "independent"))).toBe("Verified by two sources");
     expect(checkLabel(compareSeries("A", "B", a, a, { rel: 0.005 }))).toBe("Verified by two sources");
     const c = series(20, () => 100);

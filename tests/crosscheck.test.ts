@@ -23,13 +23,13 @@ describe("verifyRef", () => {
     expect(checkLabel(out.check)).toBe("Verified by two sources");
     expect(out.secondary?.ref).toBe("fred:DEXUSAL");
   });
-  it("marks BEA GDP against FRED GDPC1 as a copy of the same data", async () => {
+  it("marks BEA GDP against FRED GDPC1 as not an independent check", async () => {
     vi.mocked(resolveRef).mockImplementation(async (r) =>
       r.startsWith("bea") ? mk("bea:T10106/Q/A191RX", { "2026-04-01": 24000.5, "2026-07-01": 24200 }) : mk("fred:GDPC1", { "2026-04-01": 24000.5, "2026-07-01": 24200 }));
     const out = await verifyRef("bea:T10106/Q/A191RX");
     expect(out.check.status).toBe("verified");
     expect(out.check.origin).toBe("shared");
-    expect(checkLabel(out.check)).toBe("Matches a copy of the same data");
+    expect(checkLabel(out.check)).toBe("Matches, but not an independent check");
   });
   it("disputes when the sources disagree", async () => {
     vi.mocked(resolveRef).mockImplementation(async (r) =>
