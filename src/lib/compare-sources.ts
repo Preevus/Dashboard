@@ -33,5 +33,5 @@ export async function crossCheck(ref: string, get: (ref: string) => Promise<Seri
     const f = (x: Series) => applyMeasure(x.points, "yoy", x.frequency).map((p) => ({ t: p.date, v: p.value }));
     a = f(series); b = f(secondary);
   }
-  return { series, secondary, check: compareSeries(series.ref, secondary.ref, a, b, hit.pair.tol, hit.pair.monthly ? 24 : 60, hit.pair.note) };
+  return { series, secondary, check: compareSeries(series.ref, secondary.ref, a, b, hit.pair.tol, hit.pair.monthly ? 24 : 60, hit.pair.note, hit.pair.origin) };
 }

@@ -2,12 +2,14 @@
 // Pure functions only, so the rules are testable. Statuses are explicit: a second source that is missing or failed
 // is reported as such and is never counted as agreement.
 export type VerifyStatus = "verified" | "minor_diff" | "disputed" | "single_source" | "second_source_failed" | "no_overlap";
+export type Origin = "independent" | "shared";
 
 export interface Tolerance { abs?: number; rel?: number }
 export interface Obs { t: string; v: number }
 
 export interface Check {
   status: VerifyStatus;
+  origin?: Origin;
   primary: string;
   secondary: string | null;
   overlap: number;
@@ -29,6 +31,12 @@ export const LABEL: Record<VerifyStatus, string> = {
   no_overlap: "No overlapping dates, not verified",
 };
 
+/** Label for a check pill. Shared-origin matches say so instead of claiming two independent sources. */
+export function checkLabel(c: Pick<Check, "status" | "origin">): string {
+  if (c.status === "verified" && c.origin === "shared") return "Matches a copy of the same data";
+  return LABEL[c.status];
+}
+
 const passes = (absDiff: number, relDiff: number, tol: Tolerance): boolean =>
   // The small allowance stops 1.02 against 1.00 failing a 0.02 limit through floating point rounding.
   (tol.abs !== undefined && absDiff <= tol.abs + 1e-9) || (tol.rel !== undefined && relDiff <= tol.rel + 1e-9);
@@ -45,10 +53,10 @@ export function toMonthly(obs: Obs[]): Obs[] {
 }
 
 /** Compare the last `lastN` dates two series share. Tolerance passes on either an absolute or a relative bound. */
-export function compareSeries(primary: string, secondary: string, a: Obs[], b: Obs[], tol: Tolerance, lastN = 60, note?: string): Check {
+export function compareSeries(primary: string, secondary: string, a: Obs[], b: Obs[], tol: Tolerance, lastN = 60, note?: string, origin?: Origin): Check {
   const bm = new Map(b.map((o) => [o.t, o.v]));
   const common = a.filter((o) => bm.has(o.t)).slice(-lastN);
-  const base = { primary, secondary, tolerance: tol, note };
+  const base = { primary, secondary, tolerance: tol, note, ...(origin ? { origin } : {}) };
   if (!common.length) return { ...base, status: "no_overlap", overlap: 0, breaches: 0, maxAbsDiff: null, maxRelDiff: null, worstAt: null, rows: [] };
   const rows = common.map((o) => {
     const other = bm.get(o.t)!;

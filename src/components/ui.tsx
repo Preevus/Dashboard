@@ -5,7 +5,7 @@ import { nameFor } from "@/lib/catalog";
 import { fmtDate } from "@/lib/format";
 import type { Provenance } from "@/lib/router";
 import type { Series } from "@/lib/series";
-import { LABEL, type Check } from "@/lib/verify";
+import { checkLabel, type Check } from "@/lib/verify";
 
 /** Input props that run an action on Enter, as its button would. */
 export const onEnter = (fn: () => void, ready = true) => ({ onKeyDown: (e: { key: string }) => { if (e.key === "Enter" && ready) fn(); } });
@@ -85,8 +85,8 @@ export function VerifyPill({ c }: { c: Check | null }) {
   return (
     <StackLayout gap={1}>
       <div>
-        <Button appearance="bordered" sentiment={SENTIMENT[c.status]} onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-          {LABEL[c.status]}: {pair}
+        <Button appearance="bordered" sentiment={SENTIMENT[c.status]} onClick={() => setOpen((o) => !o)} aria-expanded={open} style={{ maxWidth: "100%", height: "auto", whiteSpace: "normal", overflowWrap: "anywhere", textAlign: "left" }}>
+          {checkLabel(c)}: {pair}
         </Button>
       </div>
       {open && (

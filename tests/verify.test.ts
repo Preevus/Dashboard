@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { NextRequest } from "next/server";
-import { compareScalar, compareSeries, secondFailed, singleSource, toMonthly } from "@/lib/verify";
+import { checkLabel, compareScalar, compareSeries, LABEL, secondFailed, singleSource, toMonthly } from "@/lib/verify";
 import { canSpend, periodKey, spend, used, type Store } from "@/lib/quota";
 import { finimpulseBars, finimpulseQuote } from "@/lib/transform";
 import { checkBars, checkQuotes } from "@/lib/router";
@@ -60,6 +60,20 @@ describe("helpers", () => {
     expect(compareScalar("a", "b", 100, 100.5, { rel: 0.01 }).status).toBe("verified");
     expect(compareScalar("a", "b", 100, 103, { rel: 0.01 }).status).toBe("disputed");
   });
+  it("labels shared-origin matches honestly and leaves other states alone", () => {
+    const a = series(5, () => 100);
+    const b = series(5, () => 105);
+    expect(checkLabel(compareSeries("A", "B", a, a, { rel: 0.005 }, 60, "n", "shared"))).toBe("Matches a copy of the same data");
+    expect(checkLabel(compareSeries("A", "B", a, a, { rel: 0.005 }, 60, "n", "independent"))).toBe("Verified by two sources");
+    expect(checkLabel(compareSeries("A", "B", a, a, { rel: 0.005 }))).toBe("Verified by two sources");
+    const c = series(20, () => 100);
+    const d = series(20, (i) => (i === 3 ? 100.8 : 100));
+    expect(checkLabel(compareSeries("A", "B", c, d, { rel: 0.005 }, 60, "n", "shared"))).toBe(LABEL.minor_diff);
+    expect(checkLabel(compareSeries("A", "B", a, b, { rel: 0.005 }, 60, "n", "shared"))).toBe(LABEL.disputed);
+    expect(checkLabel({ ...secondFailed("A", "B", "n"), origin: "shared" })).toBe(LABEL.second_source_failed);
+    expect(checkLabel({ ...singleSource("A", "n"), origin: "shared" })).toBe(LABEL.single_source);
+    expect(checkLabel(compareSeries("A", "B", [{ t: "2026-01-01", v: 1 }], [{ t: "2026-02-01", v: 1 }], { rel: 0.01 }, 60, "n", "shared"))).toBe(LABEL.no_overlap);
+  });
 });
 
 describe("pairs", () => {
@@ -67,7 +81,10 @@ describe("pairs", () => {
     expect(findPair("rba:F1/FIRMMCRTD")?.other).toBe("fred:IRSTCI01AUM156N");
     expect(findPair("FRED:IRSTCI01AUM156N")?.other).toBe("rba:F1/FIRMMCRTD");
     expect(findPair("abs:CPI/1.10001.10.50.Q")).toBeNull();
-    for (const p of PAIRS) expect(p.a.split(":")[0]).not.toBe(p.b.split(":")[0]);
+    for (const p of PAIRS) {
+      expect(p.a.split(":")[0]).not.toBe(p.b.split(":")[0]);
+      expect(["independent", "shared"]).toContain(p.origin);
+    }
   });
 });
 
