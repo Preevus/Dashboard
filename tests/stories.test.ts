@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CATALOG, findItem, lastMove, macroLink, monthsAgo, nameFor, num, readChange, startMeasure, upDown, withUnit } from "../src/lib/catalog";
-import { goodWay, GROUPS, row, turn, value, type Measure } from "../src/lib/economy";
+import { goodWay, GROUPS, reading, row, SIGNALS, turn, value, type Measure } from "../src/lib/economy";
 import { parseRef } from "../src/lib/refs-client";
 import { linkWords, portfolioStory, priceStory, shortStory } from "../src/lib/stories";
 
@@ -103,6 +103,15 @@ describe("US economy direction", () => {
   it("knows a direction only for measures on the page", () => {
     const ids = new Set(GROUPS.flatMap((g) => g.items.map((m) => m.id)));
     expect([...ids].filter((id) => goodWay(id) === 0).sort()).toEqual(["CSUSHPISA", "FDHBFIN", "FORTREASNET99996", "MSACSR", "REVOLSL", "RRVRUSQ156N", "RHVRUSQ156N", "T10Y2Y", "T10Y3M", "USSTHPI", "WALCL"].sort());
-    expect(value({ ...rate, unit: "% a year" }, 2.345)).toBe("2.3%"); expect(value({ ...rate, unit: "thousand" }, 1420.4)).toBe("1,420 thousand");
+    expect(value({ ...rate, unit: "% a year" }, 2.345)).toBe("2.35%"); expect(value({ ...rate, unit: "thousand" }, 1420.4)).toBe("1,420 thousand");
+  });
+});
+
+describe("gaps between two rates", () => {
+  it("are in basis points, level and move", () => {
+    const m = GROUPS.flatMap((g) => g.items).find((x) => x.id === "T10Y2Y")!, t = turn(row(m, [{ date: "2025-12-18", value: 0.6 }, { date: "2026-12-18", value: 0.37 }]), 12);
+    expect([value(m, t.r.value), t.text]).toEqual(["37 basis points", "Down 23 basis points"]);
+    const r = reading(SIGNALS.find((s) => s.id === "T10Y3M")!, [{ date: "2026-12-18", value: -0.12 }]);
+    expect([Math.round(r.value), r.warn]).toEqual([-12, true]);
   });
 });

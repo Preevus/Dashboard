@@ -13,8 +13,8 @@ export const MOVE_TEXT: Record<Move, string> = { better: "Improving", worse: "Wo
 /** A quarter of a standard deviation for one measure, and a smaller step for an average of several. */
 const MEASURE_STEP = 5, AVERAGE_STEP = 3;
 
-type Unit = "%" | "index" | "count" | "thousands" | "of income";
-/** Plain name, unit and decimals. Anything not listed keeps its label and is a percentage. */
+type Unit = "%" | "gap" | "index" | "count" | "thousands" | "of income";
+/** Plain name, unit and decimals. A gap between two rates is in basis points. Percentages keep two decimals so a move in basis points matches the figures beside it. Anything not listed keeps its label and is a percentage. */
 export const INFO: Record<string, [name: string, unit?: Unit, decimals?: number]> = {
   UMCSENT: ["Consumer sentiment (Michigan)", "index", 1], MICH: ["Inflation people expect next year"], UNRATE: ["Unemployment"], U6RATE: ["Underemployment"],
   SAHMREALTIME: ["Sahm rule recession signal", "%", 2], PAYEMS: ["Jobs growth over the year"], ICSA: ["New jobless claims a week", "count"], JTSQUR: ["Workers quitting for other jobs"],
@@ -33,7 +33,7 @@ export const INFO: Record<string, [name: string, unit?: Unit, decimals?: number]
   GGDPECCVPSHY: ["Real spending growth"], GCPIAGYP: ["Inflation"], GCPIOCPMTMYP: ["Underlying inflation (trimmed mean)"], FILRHLBVS: ["Standard variable mortgage rate", "%", 2], FILRPLRCCS: ["Credit card interest rate", "%", 2],
   BHFDDIT: ["Household debt", "of income", 0], BHFDA: ["Household debt against assets"], LPHTICRI: ["Income going to home loan interest"], LPHTSPRI: ["Income going to home loan repayments"],
   LPHTEXRI: ["Extra paid into home loans, share of income"], BHFADIFA: ["Household financial assets", "of income", 0], CARDSHARE: ["Card balances being charged interest"], DGFACOP12: ["Personal credit growth"],
-  VIXCLS: ["VIX", "index", 2], BAMLH0A0HYM2: ["High yield bond spread", "%", 2], BAA10Y: ["Baa corporate bond spread", "%", 2], AAA10Y: ["Aaa corporate bond spread", "%", 2], STLFSI4: ["Financial stress index", "index", 2],
+  VIXCLS: ["VIX", "index", 2], BAMLH0A0HYM2: ["High yield bond spread", "gap"], BAA10Y: ["Baa corporate bond spread", "gap"], AAA10Y: ["Aaa corporate bond spread", "gap"], STLFSI4: ["Financial stress index", "index", 2],
   DRTSCILM: ["Banks tightening business loans (net)"], SUBLPDRCSC: ["Banks tightening construction loans (net)"], SUBLPDRCSM: ["Banks tightening apartment loans (net)"],
   GLFSURSA: ["Unemployment"], GLFSEPTSYP: ["Jobs growth over the year"], GLFOSVTLF: ["Job vacancies, share of workforce"],
 };
@@ -41,18 +41,19 @@ export const nameOf = (s: Scored) => INFO[s.ind.id]?.[0] ?? s.ind.label;
 
 const plain = (n: number, d: number) => { const r = Number(n.toFixed(d)) || 0; return r.toLocaleString("en-AU", { minimumFractionDigits: d, maximumFractionDigits: d }); };
 export function show(s: Scored, n: number): string {
-  const [, unit = "%", d = 1] = INFO[s.ind.id] ?? [];
+  const [, unit = "%", d = 2] = INFO[s.ind.id] ?? [];
   if (unit === "count") return plain(n, 0);
   if (unit === "thousands") return `${plain(n / 1000, 2)}m`;
   if (unit === "index") return plain(n, d);
+  if (unit === "gap") return `${plain(n * 100, 0)} basis points`;
   return `${plain(n, d)}%${unit === "of income" ? " of income" : ""}`;
 }
 /** The size of a change. A move in a percentage is in basis points. */
 export function showChange(s: Scored, change: number): string {
-  const [, unit = "%", d = 1] = INFO[s.ind.id] ?? [], n = Math.abs(change);
+  const [, unit = "%", d = 2] = INFO[s.ind.id] ?? [], n = Math.abs(change);
   if (unit === "count") return plain(n, 0);
   if (unit === "thousands") return `${plain(n / 1000, 2)}m`;
-  return unit === "index" ? plain(n, d) : unit === "%" ? basisPoints(n) : show(s, n);
+  return unit === "index" ? plain(n, d) : unit === "%" || unit === "gap" ? basisPoints(n) : show(s, n);
 }
 
 const month = (d: string) => Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7)) - 1;

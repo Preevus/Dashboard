@@ -32,12 +32,12 @@ export const CATALOG: { title: string; colour: string; items: Item[] }[] = [
     item("US unemployment rate", "fred:UNRATE", "FRED", "bad", "%", 1),
   ] },
   { title: "IMF yearly estimates", colour: "#0b6b7a", items: [
-    item("Australian growth (IMF)", "imf:WEO/AUS.NGDP_RPCH.A", "IMF", "good", "%", 1),
-    item("US growth (IMF)", "imf:WEO/USA.NGDP_RPCH.A", "IMF", "good", "%", 1),
-    item("Australian inflation (IMF)", "imf:WEO/AUS.PCPIPCH.A", "IMF", "bad", "%", 1),
-    item("US inflation (IMF)", "imf:WEO/USA.PCPIPCH.A", "IMF", "bad", "%", 1),
-    item("Australian government debt, share of GDP (IMF)", "imf:WEO/AUS.GGXWDG_NGDP.A", "IMF", "bad", "%", 1),
-    item("US government debt, share of GDP (IMF)", "imf:WEO/USA.GGXWDG_NGDP.A", "IMF", "bad", "%", 1),
+    item("Australian growth (IMF)", "imf:WEO/AUS.NGDP_RPCH.A", "IMF", "good", "%"),
+    item("US growth (IMF)", "imf:WEO/USA.NGDP_RPCH.A", "IMF", "good", "%"),
+    item("Australian inflation (IMF)", "imf:WEO/AUS.PCPIPCH.A", "IMF", "bad", "%"),
+    item("US inflation (IMF)", "imf:WEO/USA.PCPIPCH.A", "IMF", "bad", "%"),
+    item("Australian government debt, share of GDP (IMF)", "imf:WEO/AUS.GGXWDG_NGDP.A", "IMF", "bad", "%"),
+    item("US government debt, share of GDP (IMF)", "imf:WEO/USA.GGXWDG_NGDP.A", "IMF", "bad", "%"),
   ] },
   { title: "Currencies", colour: "#7b2cbf", items: [
     item("Australian dollar in US dollars", "rba:F11.1/FXRUSD", "RBA", "fx", "USD", 4),

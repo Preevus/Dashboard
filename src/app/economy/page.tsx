@@ -23,7 +23,7 @@ const HEADLINE = ["PCEPI", "UNRATE", "GDPC1", "DFF"];
 
 function History({ label, unit, points }: { label: string; unit: string; points: Obs[] }) {
   const chart = useMemo<EChartsOption>(() => ({
-    tooltip: { trigger: "axis", valueFormatter: (v) => num(Number(v)) }, grid: { left: 64, right: 24, top: 32, bottom: 32 },
+    tooltip: { trigger: "axis", valueFormatter: (v) => num(Number(v), unit === "basis points" ? 0 : 2) }, grid: { left: 64, right: 24, top: 32, bottom: 32 },
     xAxis: { type: "time" }, yAxis: { type: "value", scale: true, name: unit, nameTextStyle: { align: "left" } },
     series: [{ type: "line", showSymbol: false, data: points.map((p) => [p.date, p.value]) }],
   }), [points, unit]);
@@ -40,7 +40,7 @@ function Signals({ list }: { list: Reading[] }) {
         <tbody>{list.map((r) => <tr key={r.s.id}>
           <th scope="row">{r.s.label}<span className="sub">{fmtDate(r.date)}, {r.s.id}</span></th>
           <td data-label="Reading"><span className={`move ${r.warn ? "worse" : "better"}`}>{r.warn ? "Warning" : "Clear"}</span></td>
-          <td className="num" data-label="Now"><strong>{r.s.unit === "%" ? `${num(r.value, r.s.measure === "level" ? 2 : 1)}%` : `${num(r.value)} ${r.s.unit}`}</strong></td><td data-label="Warns when">{r.s.line}</td>
+          <td className="num" data-label="Now"><strong>{r.s.unit === "%" ? `${num(r.value, r.s.measure === "level" ? 2 : 1)}%` : `${num(r.value, 0)} ${r.s.unit}`}</strong></td><td data-label="Warns when">{r.s.line}</td>
           <td className="spark-cell"><Spark points={r.history} /></td>
           <td><Button appearance="transparent" aria-label={`Chart ${r.s.label}`} aria-pressed={pick === r.s.id} onClick={() => setPick(pick === r.s.id ? null : r.s.id)}>Chart</Button></td>
         </tr>)}</tbody>

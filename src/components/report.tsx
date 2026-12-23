@@ -4,7 +4,8 @@ import { Button, Text } from "@salt-ds/core";
 import type { EChartsOption } from "echarts";
 import { EChart } from "@/components/EChart";
 import type { Obs, Scored } from "@/lib/consumer";
-import { ABOUT, BACK_TEXT, MOVE_TEXT, nameOf, scoreAt, show, showChange, type Area, type Back, type MeasureView, type Move, type Takeaway, type Wording } from "@/lib/consumer-story";
+import { num } from "@/lib/catalog";
+import { ABOUT, BACK_TEXT, INFO, MOVE_TEXT, nameOf, scoreAt, show, showChange, type Area, type Back, type MeasureView, type Move, type Takeaway, type Wording } from "@/lib/consumer-story";
 import { fmtDate } from "@/lib/format";
 
 export interface Panel { name: string; note: string; scored: Scored[]; colour: string }
@@ -43,7 +44,7 @@ function MeasureChart({ v }: { v: MeasureView }) {
     const end = v.s.series[v.s.series.length - 1].date, from = `${Number(end.slice(0, 4)) - 10}${end.slice(4)}`;
     return {
       tooltip: { trigger: "axis", valueFormatter: (n) => show(v.s, Number(n)) }, grid: { left: 64, right: 24, top: 24, bottom: 32 },
-      xAxis: { type: "time" }, yAxis: { type: "value", scale: true },
+      xAxis: { type: "time" }, yAxis: { type: "value", scale: true, axisLabel: { formatter: (n: number) => (INFO[v.s.ind.id]?.[1] === "gap" ? num(n * 100, 0) : n.toLocaleString("en-AU")) } },
       series: [{ type: "line", name: nameOf(v.s), showSymbol: false, data: v.s.series.filter((p) => p.date > from).map((p) => [p.date, p.value]),
         markLine: { symbol: "none", silent: true, lineStyle: { type: "dashed", color: "#22304a" }, label: { position: "insideStartTop", formatter: "10 year average", color: "#22304a" }, data: [{ yAxis: v.s.mean }] } }],
     };

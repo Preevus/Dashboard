@@ -23,7 +23,7 @@ describe("consumer takeaways", () => {
     const s = scoreIndicator(by("UNRATE"), months(130, (i) => (i < 100 ? 4 + i / 50 : 6)));
     expect(view(s, 12)).toMatchObject({ change: 0, move: "steady" });
     expect(view(s, 12).wasScore).toBeCloseTo(s.score);
-    expect(fact(view(s, 12))).toEqual({ name: "Unemployment", now: "6.0%", was: "unchanged", move: "steady" });
+    expect(fact(view(s, 12))).toEqual({ name: "Unemployment", now: "6.00%", was: "unchanged", move: "steady" });
   });
   it("still shows direction when a score is pinned at the end of the scale", () => {
     const s = scoreIndicator(au("FILRPLRCCS"), months(120, (i) => (i < 108 ? 20 : 25 + (i - 108) / 5)));

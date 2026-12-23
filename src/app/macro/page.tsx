@@ -97,7 +97,7 @@ export default function Macro() {
     if (!s) return null;
     const yearly = startMeasure(s.ref) === "yoy", pts = yearly ? applyMeasure(s.points, "yoy", s.frequency) : s.points, last = pts.at(-1);
     if (!last) return null;
-    const d = yearly ? 1 : digits, u = yearly ? "%" : unit, fmt = (v: number) => withUnit(v, u, d);
+    const d = yearly ? 2 : digits, u = yearly ? "%" : unit, fmt = (v: number) => withUnit(v, u, d);
     const at = [["3 months ago", monthsAgo(pts, 3)], ["A year ago", monthsAgo(pts, 12)]] as const, ten = pts.filter((p) => p.date >= (monthsAgo(pts, 120)?.date ?? ""));
     const gap = (v: number) => last.value - v, size = (v: number) => (u === "%" ? basisPoints(v) : num(Math.abs(v), d));
     const hi = ten.reduce((a, p) => (p.value > a.value ? p : a)), lo = ten.reduce((a, p) => (p.value < a.value ? p : a));

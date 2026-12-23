@@ -77,7 +77,7 @@ export default function Home() {
           {hasAud && <span>The Australian dollar is <em className={Math.abs(hasAud.pct) < 1 ? "mid" : hasAud.pct > 0 ? "good" : "weak"}>{Math.abs(hasAud.pct) < 1 ? "little changed" : hasAud.pct > 0 ? "stronger" : "weaker"}</em> at {num(hasAud.now.value, 4)} US dollars. </span>}
         </>}
         stats={rates.map((r) => ({ label: r.item.label, value: `${num(r.now.value)}%`, note: upDown(r.d, basisPoints(r.d)), move: readChange("rate", r.d), arrow: arrowOf(Number(r.d.toFixed(2))) }))}>
-        {ten && two && <p className="verdict-text">{ten.d > 0.004 ? "US yields have risen, so existing US government bonds have lost value." : ten.d < -0.004 ? "US yields have fallen, so existing US government bonds have gained value." : "The US 10 year yield is unchanged."} The 10 year pays {num(Math.abs(ten.now.value - two.now.value))}% {ten.now.value >= two.now.value ? "more" : "less"} than the 2 year.</p>}
+        {ten && two && <p className="verdict-text">{ten.d > 0.004 ? "US yields have risen, so existing US government bonds have lost value." : ten.d < -0.004 ? "US yields have fallen, so existing US government bonds have gained value." : "The US 10 year yield is unchanged."} The 10 year pays {basisPoints(ten.now.value - two.now.value)} {ten.now.value >= two.now.value ? "more" : "less"} than the 2 year.</p>}
       </Verdict>
       <h2 className="group-title">Interest rates</h2>
       <div className="tiles">{RATES.map((r) => <Tile key={r} item={findItem(r)!} s={got[r]} err={bad[r]} back={back} />)}</div>

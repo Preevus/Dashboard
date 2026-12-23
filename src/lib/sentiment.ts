@@ -195,7 +195,7 @@ export function curveCard(s: { y2: Obs[]; m3: Obs[] }, back: Back): Takeaway {
   const under = rows.filter((r) => r.now < 0).length, moves = rows.flatMap((r) => (r.was === null ? [] : [r.now - r.was])), avg = moves.reduce((a, b) => a + b, 0) / (moves.length || 1);
   const way = !moves.length ? "no earlier figure" : avg >= 0.1 ? "steepening" : avg <= -0.1 ? "flattening" : "little changed";
   return { label: "Yield curve", title: `${under === 2 ? "Inverted" : under ? "Partly inverted" : "Normal slope"}, ${way}`, tone: under === 2 ? "weak" : under ? "mid" : "good",
-    facts: rows.map((r) => ({ name: r.name, now: `${signed(r.now, 2)}%`, was: r.was === null ? "" : `was ${signed(r.was, 2)}%`, move: null })) };
+    facts: rows.map((r) => ({ name: r.name, now: `${signed(r.now * 100, 0)} basis points`, was: r.was === null ? "" : `was ${signed(r.was * 100, 0)}`, move: null })) };
 }
 
 export function betsCard(b: Bet[]): Takeaway {
