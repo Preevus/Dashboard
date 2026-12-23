@@ -6,7 +6,7 @@ import { AuthBar } from "./AuthBar";
 import { useVault } from "./Providers";
 
 const NAV: { title: string; links: [string, string][] }[] = [
-  { title: "Markets", links: [["/", "Home"], ["/macro", "Macro"], ["/sentiment", "Market sentiment"], ["/economy", "US economy"], ["/curve", "Yield curve"], ["/chart-studio", "Chart studio"], ["/market-structure", "Short selling"]] },
+  { title: "Markets", links: [["/", "Home"], ["/macro", "Macro"], ["/sentiment", "Market sentiment"], ["/economy", "US economy"], ["/curve", "Yield curve"], ["/currencies", "Currency value"], ["/chart-studio", "Chart studio"], ["/market-structure", "Short selling"]] },
   { title: "Analysis", links: [["/consumer", "Consumer health"], ["/portfolio", "Portfolio lab"], ["/optimiser", "Optimiser"], ["/compare", "Compare"], ["/bonds", "Bonds"]] },
   { title: "Companies", links: [["/fundamentals", "Fundamentals"], ["/valuation", "Valuation"], ["/identifiers", "Identifiers"]] },
   { title: "Settings", links: [["/vault", "Vault"], ["/health", "Source health"], ["/audit", "Audit"]] },

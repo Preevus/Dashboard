@@ -15,7 +15,9 @@ export interface Provider {
   enabled: boolean;
   note?: string;
   /** custom adapters (normalised series) live behind ?series=ref */
-  adapter?: "fred" | "rba" | "finra" | "sec" | "abs" | "ecb" | "ust" | "boe";
+  adapter?: "fred" | "rba" | "finra" | "sec" | "abs" | "ecb" | "ust" | "boe" | "imf";
+  /** Reply format to ask for, where the default gives an awkward one. */
+  accept?: string;
   /** Edge cache seconds for keyless responses (blueprint 7.3). Keyed responses are always private, no-store. */
   ttl: number;
   keyHelp?: string;
@@ -85,6 +87,11 @@ export const PROVIDERS: Record<string, Provider> = {
     ttl: 21600, id: "boe", label: "Bank of England IADB", hosts: ["www.bankofengland.co.uk"], base: "https://www.bankofengland.co.uk",
     auth: "none", healthPath: "/boeapps/database/_iadb-fromshowcolumns.asp?csv.x=yes&Datefrom=01/Jan/2026&Dateto=now&SeriesCodes=IUDBEDR&CSVF=TN&UsingCodes=Y&VPD=Y&VFD=N", enabled: true, adapter: "boe",
     note: "Keyless. Statistical Interactive Database CSV.",
+  },
+  imf: {
+    ttl: 86400, id: "imf", label: "IMF Data", hosts: ["api.imf.org"], base: "https://api.imf.org/external",
+    auth: "none", healthPath: "/sdmx/2.1/data/IMF.RES,WEO/AUS.PPPEX.A?startPeriod=2026&endPeriod=2026&detail=dataonly", enabled: true, adapter: "imf", accept: "text/csv",
+    note: "Keyless. World Economic Outlook and exchange rates from the International Monetary Fund.",
   },
   cftc: {
     ttl: 21600, id: "cftc", label: "CFTC futures positioning", hosts: ["publicreporting.cftc.gov"], base: "https://publicreporting.cftc.gov/resource",

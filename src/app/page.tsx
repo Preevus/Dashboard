@@ -18,7 +18,7 @@ const POLICY = new Set(RATES.slice(0, 2));
 const colourOf = (ref: string) => CATALOG.find((g) => g.items.some((i) => i.ref === ref))!.colour;
 const LINKS: [string, string, string][] = [
   ["/consumer", "Consumer health", "How households are coping in the US and Australia"], ["/sentiment", "Market sentiment", "How nervous markets are, sectors and hedge fund bets"],
-  ["/economy", "US economy", "Recession signals, inflation, housing and jobs"], ["/curve", "Yield curve", "What US government bonds pay at each length"],
+  ["/economy", "US economy", "Recession signals, inflation, housing and jobs"], ["/curve", "Yield curve", "What US government bonds pay at each length"], ["/currencies", "Currency value", "Two currency pairs against the IMF's fair rates"],
   ["/valuation", "Valuation", "What a company could be worth from its cash flow"], ["/portfolio", "Portfolio lab", "Risk and return of a set of shares"],
 ];
 

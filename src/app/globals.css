@@ -351,3 +351,12 @@ h3.tile-label { margin: 0; font-size: inherit; }
 }
 .nowrap { white-space: nowrap; }
 @media (max-width: 480px) { .page .data-table:not(.stack) :is(th, td) { padding-left: 8px; padding-right: 8px; } }
+.stack-16 { display: grid; gap: 16px; min-width: 0; }
+.pair-pick { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+.pair-pick .select { width: 100%; }
+.field > span { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; color: var(--fin-ink-2); }
+.status-line { margin: 0; }
+.status-line:empty { margin-top: -16px; }
+.notes-list { margin: 0; padding-left: 20px; line-height: 1.55; }
+.notes-list li + li { margin-top: 8px; }
+.stack-16 .verdict-stats > div:last-child:nth-child(odd) { grid-column: 1 / -1; }

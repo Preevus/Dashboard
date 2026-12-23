@@ -22,6 +22,7 @@ Next.js 16 dashboard using the Salt design system (`@salt-ds/core`, `@salt-ds/th
 | yfinance | `services/optimiser` (Cloud Run), last failover tier | server `SERVICE_TOKEN` |
 | US Treasury daily rates | `ust:nominal/10_yr` (also `real`, `bill`, `long_term`, `real_long_term`), straight from home.treasury.gov CSV | none |
 | Bank of England | `boe:IUDBEDR` (any IADB series code), IADB CSV from bankofengland.co.uk. Endpoint pattern follows public client libraries, not tested from the build sandbox | none |
+| IMF | `imf:WEO/AUS.NGDP_RPCH.A` (WEO, ER or EER), SDMX CSV from api.imf.org. Forecast years are left out of single series | none |
 | EODHD | generic proxy `?path=/eod/IBM.US` with your free token. Free plan: 20 calls a day, 1 year of end of day history. Third bar source | your free token |
 | OpenFIGI | POST `/v3/mapping` only. `/identifiers` page maps tickers, ISIN, CUSIP and SEDOL to FIGI | optional |
 | Bond yield solver | `/bonds`, pure TypeScript in `src/lib/bond.ts`. Yield from price, price from yield, duration, convexity, DV01 | none |
@@ -82,6 +83,7 @@ PostHog events go through `src/app/ph`, which leaves out cookies and login heade
 | Short selling | FINRA short volume, short interest and days to cover (address `/market-structure`) |
 | Valuation | Discounted cash flow prefilled from SEC filings |
 | Market sentiment | Verdict, takeaways and direction from the VIX (CBOE), sector funds (yfinance), the Treasury curve, hedge fund futures positions (CFTC) and a 0 to 100 score from FRED |
+| Currency value | Two pairs, each with the current rate (RBA, then ECB, then IMF monthly) and the fair rate implied by the IMF staff gaps and by purchasing power. The staff gaps are a table in `src/lib/imf.ts` from the 2026 External Sector Report. Replace it when the next yearly report is out |
 | US economy | Recession signals, inflation, housing, jobs, growth, rates and debt from FRED, with Treasury rates checked against the US Treasury |
 | Consumer health | Takeaways, direction and our own 0 to 100 scores (latest 10 year window) for US everyday finances and credit from FRED, and Australia from RBA tables |
 | Fundamentals | Analyst price targets from FinImpulse, Alpha Vantage and yfinance (the `api/yf.py` Python function on Vercel, unofficial Yahoo data, no key) |

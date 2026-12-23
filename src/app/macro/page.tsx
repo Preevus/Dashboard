@@ -133,7 +133,7 @@ export default function Macro() {
         <Verdict label={`${name} summary`} stats={story.stats} title={<>
           <span>{name} {story.yearly ? `${story.last.value < 0 ? "fell" : "rose"} ` : "is "}<em>{story.fmt(story.yearly ? Math.abs(story.last.value) : story.last.value)}</em>{story.yearly ? " over the year" : ""}. </span>
           {story.year && <span>{(() => { const g = story.gap(story.year.value), way = arrowOf(Number(g.toFixed(story.d))); return way === "flat" ? "That is the same as a year ago." : <>That is <em className={readChange(item?.kind, g, story.d)}>{story.size(g)} {way === "up" ? "higher" : "lower"}</em> than a year ago.</>; })()}</span>}
-        </>}><p className="verdict-text">Latest figure is for {fmtDate(story.last.date)}.</p></Verdict>
+        </>}><p className="verdict-text">{s.ref.startsWith("imf:WEO/") ? `Latest figure is the IMF's estimate for ${story.last.date.slice(0, 4)}.` : `Latest figure is for ${fmtDate(story.last.date)}.`}</p></Verdict>
       )}</div>
       {s && option && (
         <Section title={name}>

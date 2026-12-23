@@ -31,6 +31,14 @@ export const CATALOG: { title: string; colour: string; items: Item[] }[] = [
     item("US household spending after inflation", "fred:PCEC96", "FRED", "good", "USD billion", 0),
     item("US unemployment rate", "fred:UNRATE", "FRED", "bad", "%", 1),
   ] },
+  { title: "IMF yearly estimates", colour: "#0b6b7a", items: [
+    item("Australian growth (IMF)", "imf:WEO/AUS.NGDP_RPCH.A", "IMF", "good", "%", 1),
+    item("US growth (IMF)", "imf:WEO/USA.NGDP_RPCH.A", "IMF", "good", "%", 1),
+    item("Australian inflation (IMF)", "imf:WEO/AUS.PCPIPCH.A", "IMF", "bad", "%", 1),
+    item("US inflation (IMF)", "imf:WEO/USA.PCPIPCH.A", "IMF", "bad", "%", 1),
+    item("Australian government debt, share of GDP (IMF)", "imf:WEO/AUS.GGXWDG_NGDP.A", "IMF", "bad", "%", 1),
+    item("US government debt, share of GDP (IMF)", "imf:WEO/USA.GGXWDG_NGDP.A", "IMF", "bad", "%", 1),
+  ] },
   { title: "Currencies", colour: "#7b2cbf", items: [
     item("Australian dollar in US dollars", "rba:F11.1/FXRUSD", "RBA", "fx", "USD", 4),
     item("British pound in US dollars", "boe:XUDLUSS", "Bank of England", "fx", "USD", 4),
@@ -42,7 +50,7 @@ export const findItem = (ref: string): Item | undefined => ALL.find((i) => i.ref
 /** The name to show for a series: ours where we have one, otherwise the source's title. */
 export const nameFor = (ref: string, title?: string): string => findItem(ref)?.label ?? title ?? ref;
 /** Prices and output are read through their yearly change. Rates and currencies are read as they are. */
-export const startMeasure = (ref: string): Measure => (["price", "good"].includes(findItem(ref)?.kind ?? "") ? "yoy" : "level");
+export const startMeasure = (ref: string): Measure => { const i = findItem(ref); return i && ["price", "good"].includes(i.kind) && i.unit !== "%" ? "yoy" : "level"; };
 export const macroLink = (ref: string) => `/macro?ref=${encodeURIComponent(ref)}`;
 
 /** A number with thousands separators. A tiny negative rounds to 0, never to -0. */
