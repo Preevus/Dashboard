@@ -37,9 +37,9 @@ export const PROVIDERS: Record<string, Provider> = {
     note: "Keyless. CC BY 4.0, RBA financial data is not an administered benchmark.",
   },
   finra: {
-    ttl: 43200, id: "finra", label: "FINRA", hosts: ["api.finra.org", "ews.fip.finra.org"], base: "https://api.finra.org",
+    ttl: 3600, id: "finra", label: "FINRA", hosts: ["api.finra.org", "ews.fip.finra.org"], base: "https://api.finra.org",
     auth: "custom", healthPath: "/metadata/group/otcMarket/name/regShoDaily", enabled: true, adapter: "finra",
-    keyHelp: "Key format CLIENT_ID:CLIENT_SECRET from a free Public credential in the FINRA API Console. Non-commercial use, credit FINRA.",
+    keyHelp: "Optional. FINRA answers without a login. Key format CLIENT_ID:CLIENT_SECRET from a free Public credential in the FINRA API Console. Non-commercial use, credit FINRA.",
   },
   treasury: {
     ttl: 86400, id: "treasury", label: "US Treasury Fiscal Data", hosts: ["api.fiscaldata.treasury.gov"], base: "https://api.fiscaldata.treasury.gov/services/api/fiscal_service",

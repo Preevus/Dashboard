@@ -11,6 +11,8 @@ export interface Series {
   latest: string | null;
   freshness: Freshness;
   retrieved: string;
+  /** Something a reader must know about these figures. */
+  note?: string;
 }
 
 export class SourceError extends Error {

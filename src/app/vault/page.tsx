@@ -63,7 +63,7 @@ export default function VaultPage() {
               <FormField>
                 <FormFieldLabel>{p.label}</FormFieldLabel>
                 <Input inputProps={{ type: kind, autoComplete: "off", placeholder: v.keys[p.id] ? "Saved. Paste here to replace it" : "" }} value={draft[p.id] ?? ""} onChange={(e) => setDraft((d) => ({ ...d, [p.id]: (e.target as HTMLInputElement).value }))} />
-                <FormFieldHelperText>{OPENS[p.id] ? `Opens: ${OPENS[p.id]}.` : ""}{p.id === "finra" ? " Enter it as CLIENT_ID:CLIENT_SECRET." : ""}</FormFieldHelperText>
+                <FormFieldHelperText>{OPENS[p.id] ? `Opens: ${OPENS[p.id]}.` : ""}{p.id === "finra" ? " Optional: the page works without it. Enter it as CLIENT_ID:CLIENT_SECRET." : ""}</FormFieldHelperText>
               </FormField>
             </div>
           ))}</div>

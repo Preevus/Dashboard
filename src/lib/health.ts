@@ -10,7 +10,7 @@ export async function testProvider(id: string, key?: string): Promise<Health> {
   if (!p?.enabled) return { id, label: p?.label ?? id, ok: false, ms: 0, detail: p?.note ?? "disabled" };
   try {
     if (key) spend(id);
-    // The marker makes each address new, so a stored copy cannot answer for the source. FINRA's own sign in is the only thing that proves its key.
+    // The marker makes each address new, so a stored copy cannot answer for the source. FINRA is asked for real figures, which it gives with or without a login.
     const ask: Record<string, string> = id === "finra" ? { series: "finra:otcMarket/regShoDaily/short_ratio?symbol=AAPL" } : { path: p.healthPath, healthcheck: String(Date.now()) };
     const body = await proxyFetch<Record<string, unknown> | null>(id, ask, key);
     // Alpha Vantage reports a bad key or a used up limit inside a successful reply.

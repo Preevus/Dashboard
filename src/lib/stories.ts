@@ -21,12 +21,14 @@ export function priceStory(bars: Bar[]): PriceStory | null {
   };
 }
 
-export interface ShortStory { ratio: { now: number; usual: number; date: string } | null; interest: { now: number; change: number | null; pct: number | null; since: string | null; date: string } | null; cover: { now: number; was: number | null; date: string } | null }
+export interface ShortStory { ratio: { now: number; day: number; usual: number | null; date: string } | null; interest: { now: number; change: number | null; pct: number | null; since: string | null; date: string; extreme: "highest" | "lowest" | null } | null; cover: { now: number; was: number | null; date: string } | null }
 export function shortStory(ratio: Obs[] | null, interest: Obs[] | null, cover: Obs[] | null): ShortStory {
   const r = ratio?.at(-1), i = interest?.at(-1), before = interest?.at(-2), c = cover?.at(-1);
+  // One day swings widely, so the last five trading days are compared with the days before them.
+  const avg = (x: Obs[]) => mean(x.map((p) => p.value)) * 100, all = interest?.map((p) => p.value) ?? [], long = all.length >= 20; // about ten months of reports
   return {
-    ratio: r ? { now: r.value * 100, usual: mean(ratio!.map((p) => p.value)) * 100, date: r.date } : null,
-    interest: i ? { now: i.value, change: before ? i.value - before.value : null, pct: before && before.value > 0 ? (i.value / before.value - 1) * 100 : null, since: before?.date ?? null, date: i.date } : null,
+    ratio: r ? { now: avg(ratio!.slice(-5)), day: r.value * 100, usual: ratio!.length >= 15 ? avg(ratio!.slice(0, -5)) : null, date: r.date } : null,
+    interest: i ? { now: i.value, change: before ? i.value - before.value : null, pct: before && before.value > 0 ? (i.value / before.value - 1) * 100 : null, since: before?.date ?? null, date: i.date, extreme: long && i.value > Math.max(...all.slice(0, -1)) ? "highest" : long && i.value < Math.min(...all.slice(0, -1)) ? "lowest" : null } : null,
     cover: c ? { now: c.value, was: cover!.at(-2)?.value ?? null, date: c.date } : null,
   };
 }

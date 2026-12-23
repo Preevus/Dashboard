@@ -65,7 +65,10 @@ describe("price story", () => {
 describe("short selling, links and portfolios", () => {
   it("compares short interest with the report before", () => {
     const s = shortStory([{ date: "a", value: 0.4 }, { date: "b", value: 0.6 }], [{ date: "a", value: 100 }, { date: "b", value: 110 }], null);
-    expect(s.ratio).toEqual({ now: 60, usual: 50, date: "b" }); expect(s.interest!.pct).toBeCloseTo(10, 9); expect(s.cover).toBeNull();
+    expect(s.ratio).toMatchObject({ day: 60, usual: null, date: "b" }); expect(s.interest!.extreme).toBeNull();
+    const day = (v: number, i: number) => ({ date: `d${100 + i}`, value: v });
+    const long = shortStory([...Array(15).fill(0.5), 0.3, 0.3, 0.4, 0.4, 0.6].map(day), [...Array(20).fill(100), 101].map(day), null);
+    expect(long.ratio!.now).toBeCloseTo(40, 9); expect(long.ratio!.usual).toBeCloseTo(50, 9); expect(long.ratio!.day).toBeCloseTo(60, 9); expect(long.interest!.extreme).toBe("highest"); expect(s.interest!.pct).toBeCloseTo(10, 9); expect(s.cover).toBeNull();
     expect(shortStory(null, [{ date: "a", value: 5 }], []).interest).toMatchObject({ now: 5, pct: null, since: null });
   });
   it("words a correlation by size and direction", () => {

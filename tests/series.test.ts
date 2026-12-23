@@ -3,7 +3,7 @@ import { checkFresh, parseObsDate } from "@/lib/freshness";
 import { parseRef } from "@/lib/refs";
 import { fredSeries } from "@/lib/adapters/fred";
 import { rbaSeries } from "@/lib/adapters/rba";
-import { finraSeries } from "@/lib/adapters/finra";
+import { finraSeries, finraSymbol } from "@/lib/adapters/finra";
 
 afterEach(() => vi.restoreAllMocks());
 const NOW = new Date("2026-12-21T02:00:00Z");
@@ -60,8 +60,30 @@ describe("RBA table CSV", () => {
 });
 
 describe("FINRA", () => {
-  it("requires a CLIENT_ID:CLIENT_SECRET key", async () => {
-    await expect(finraSeries("otcMarket", "regShoDaily", "short_ratio", "AAPL", undefined)).rejects.toMatchObject({ code: "finra_credentials_required" });
+  const row = [{ tradeReportDate: "2026-12-18", shortParQuantity: 30, totalParQuantity: 100 }];
+  const reply = (x: unknown, status = 200) => new Response(JSON.stringify(x), { status });
+  it("loads without a login, and with one that is malformed or refused", async () => {
+    const f = vi.spyOn(globalThis, "fetch");
+    for (const key of [undefined, "noColon"]) {
+      f.mockReset(); f.mockResolvedValueOnce(reply(row));
+      expect((await finraSeries("otcMarket", "regShoDaily", "short_ratio", "AAPL", key, NOW)).points).toHaveLength(1);
+      expect(f).toHaveBeenCalledTimes(1); expect(f.mock.calls[0][1]!.headers).not.toHaveProperty("Authorization");
+    }
+    f.mockReset(); f.mockResolvedValueOnce(reply({}, 401)); f.mockResolvedValueOnce(reply(row));
+    expect((await finraSeries("otcMarket", "regShoDaily", "short_ratio", "AAPL", "id:wrong", NOW)).points).toHaveLength(1);
+  });
+  it("writes share classes the way each dataset does", () => {
+    for (const s of ["BRK.B", "brk-b", "BRK/B", "BRK B"]) { expect(finraSymbol(s, "otcMarket/regShoDaily")).toBe("BRK/B"); expect(finraSymbol(s, "otcMarket/consolidatedShortInterest")).toBe("BRKB"); }
+    expect(finraSymbol("AAPL", "otcMarket/regShoDaily")).toBe("AAPL");
+  });
+  it("leaves out share counts from before a split, and says so", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(reply([{ settlementDate: "2026-11-30", currentShortPositionQuantity: 1000, stockSplitFlag: null }, { settlementDate: "2026-12-15", currentShortPositionQuantity: 50, stockSplitFlag: "S" }]));
+    const s = await finraSeries("otcMarket", "consolidatedShortInterest", "short_interest", "AEI", undefined, NOW);
+    expect(s.points).toEqual([{ date: "2026-12-15", value: 50 }]); expect(s.note).toContain("split");
+  });
+  it("says plainly when a symbol is not covered", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 204 }));
+    await expect(finraSeries("otcMarket", "regShoDaily", "short_ratio", "ZZZZQ", undefined, NOW)).rejects.toMatchObject({ code: "no_data" });
   });
   it("aggregates the short ratio across rows per day", async () => {
     const f = vi.spyOn(globalThis, "fetch");

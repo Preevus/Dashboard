@@ -16,7 +16,7 @@ Next.js 16 dashboard using the Salt design system (`@salt-ds/core`, `@salt-ds/th
 | RBA | `rba:F1/FIRMMCRTD` (table CSV) | none |
 | ABS | `abs:CPI/1.10001.10.50.Q` (Data API, SDMX-CSV) | none |
 | SEC EDGAR | `sec:AAPL/us-gaap/Assets?freq=Q` (XBRL companyconcept) | server `SEC_USER_AGENT` |
-| FINRA | `finra:otcMarket/regShoDaily/short_ratio?symbol=AAPL` | your `CLIENT_ID:CLIENT_SECRET` |
+| FINRA | `finra:otcMarket/regShoDaily/short_ratio?symbol=AAPL` | none, or your `CLIENT_ID:CLIENT_SECRET` |
 | Finnhub, Massive, Alpha Vantage | generic proxy `?path=` with your key | your key |
 | CBOE | generic proxy `?path=` (path unverified) | none |
 | yfinance | `services/optimiser` (Cloud Run), last failover tier | server `SERVICE_TOKEN` |
@@ -61,7 +61,7 @@ npm install
 npm run typecheck && npm test && npm run build
 ```
 
-FINRA data needs your own credential (`CLIENT_ID:CLIENT_SECRET` as the provider key). FINRA terms limit use to non-commercial personal or professional purposes, with FINRA credited.
+FINRA data loads without a login. A saved `CLIENT_ID:CLIENT_SECRET` is used when it works, because FINRA's guide only describes access with one. FINRA terms limit use to non-commercial personal or professional purposes, with FINRA credited.
 
 ## Deploying
 

@@ -10,7 +10,7 @@ import { testProvider, type Health } from "@/lib/health";
 
 const LIST = Object.values(PROVIDERS);
 /** OpenFIGI answers without a key, only more slowly. */
-const OPTIONAL = new Set(["openfigi"]);
+const OPTIONAL = new Set(["openfigi", "finra"]);
 
 export default function HealthPage() {
   const { keys } = useVault();
