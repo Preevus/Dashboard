@@ -7,6 +7,7 @@ import { fmtDate } from "@/lib/format";
 import { useVault } from "@/components/Providers";
 import { onEnter, ErrorBanner, ProvenancePill, Section, PageHeader, VerifyPill } from "@/components/ui";
 import { backtest, cashRateForDates, columns, corr, equity, frontier, mean, portfolioReturns, projectCapped, riskParity, stats, TRADING_DAYS, type CashRate } from "@/lib/analytics";
+import { within } from "@/lib/client-fetch";
 import { loadChecked } from "@/lib/verify-client";
 import type { Check } from "@/lib/verify";
 import { TakeawayGrid } from "@/components/report";
@@ -26,7 +27,7 @@ export default function PortfolioLab() {
   const [weights, setWeights] = useState("25, 25, 25, 25");
   const [benchmark, setBenchmark] = useState("SPY");
   const [cap, setCap] = useState("100");
-  const [set, setSet] = useState<{ p: PriceSet; syms: string[]; mine: number[]; bench: string | null; cap: number; cash: CashRate & { check: Check | null } } | null>(null);
+  const [set, setSet] = useState<{ p: PriceSet; syms: string[]; mine: number[]; bench: string | null; cap: number; cash: CashRate & { check: Check | null; slow: boolean } } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -44,11 +45,11 @@ export default function PortfolioLab() {
       projectCapped(syms.map(() => 0), c);
       const bench = parseSymbols(benchmark, 1)[0] ?? null;
       const all = bench && !syms.includes(bench) ? [...syms, bench] : syms;
-      const [p, treasury] = await Promise.all([
-        loadReturns(all, keys, serviceOn),
-        loadChecked("ust:nominal/3_mo", keys).catch(() => null),
-      ]);
-      const cash = { ...cashRateForDates(p.matrix.dates, treasury?.series.points ?? []), check: treasury?.check ?? null };
+      const rates = loadChecked("ust:nominal/3_mo", keys).catch(() => null);
+      const p = await loadReturns(all, keys, serviceOn);
+      // Prices are ready, so a slow Treasury or FRED reply may hold them back for 10 seconds at most.
+      const reply = await within(rates, 10_000), slow = reply === "slow", treasury = reply === "slow" ? null : reply;
+      const cash = { ...cashRateForDates(p.matrix.dates, treasury?.series.points ?? []), check: treasury?.check ?? null, slow };
       setSet({ p, syms, mine: raw.map((x) => x / total), bench, cap: c, cash });
     } catch (e) { setErr((e as Error).message); }
     setBusy(false);
@@ -114,6 +115,7 @@ export default function PortfolioLab() {
   const canLoad = serviceOn || ["massive", "alphavantage", "finimpulse", "eodhd"].some((k) => keys[k]);
   const cashNote = !set ? ""
     : set.cash.covered ? `Sharpe is the average yearly return minus a ${num(set.cash.rate * 100, 2)}% cash rate, divided by volatility. The cash rate is the average US 3 month Treasury yield from ${fmtDate(set.cash.from!)} to ${fmtDate(set.cash.to!)}.`
+    : set.cash.slow ? "The US 3 month Treasury yield took too long to load, so Sharpe uses a 0% cash rate. Press Analyse to try again."
     : !set.cash.check ? "US 3 month Treasury yields did not load, so Sharpe uses a 0% cash rate."
     : set.cash.from && set.cash.to ? `US 3 month Treasury yields (${fmtDate(set.cash.from)} to ${fmtDate(set.cash.to)}) cover less than 80% of the period, so Sharpe uses a 0% cash rate.`
     : "US 3 month Treasury yields did not cover these dates, so Sharpe uses a 0% cash rate.";

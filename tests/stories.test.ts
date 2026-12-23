@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { backtest, stats } from "../src/lib/analytics";
+import { backtest, stats, TRADING_DAYS } from "../src/lib/analytics";
 import { CATALOG, findItem, lastMove, macroLink, monthsAgo, nameFor, num, readChange, startMeasure, upDown, withUnit } from "../src/lib/catalog";
 import { goodWay, GROUPS, reading, row, SIGNALS, turn, value, type Measure } from "../src/lib/economy";
 import { parseRef } from "../src/lib/refs-client";
@@ -87,6 +87,10 @@ describe("short selling, links and portfolios", () => {
     const swingStory = portfolioStory(["A", "B"], swing, [0.5, 0.5], benchFlat);
     expect(swingStory.gap).toBeCloseTo(stats(backtest(swing, [0.5, 0.5], 21)).annualReturn - stats(benchFlat).annualReturn, 10);
     expect(swingStory.gap!).toBeLessThan(0);
+    // One share rises and the other is flat, so the weights drift between rebalances.
+    const drift = [[0.1, 0], [0.1, 0]], year = (end: number) => Math.pow(end, TRADING_DAYS / 2) - 1;
+    expect(portfolioStory(["A", "B"], drift, [0.5, 0.5], benchFlat).gap! / year(1.105)).toBeCloseTo(1, 9);
+    expect(portfolioStory(["A", "B"], drift, [0.5, 0.5], benchFlat, 1).gap! / year(1.1025)).toBeCloseTo(1, 9);
   });
 });
 

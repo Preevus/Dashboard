@@ -18,6 +18,14 @@ export async function tracked(source: string, series: string, path: string, url:
   } catch (e) { log(false, undefined, (e as Error).message); throw e; }
 }
 
+/** Waits up to ms for something the page can do without. Gives "slow" when time runs out and null when it fails. */
+export async function within<T>(work: Promise<T>, ms: number): Promise<T | "slow" | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try { return await Promise.race([work, new Promise<"slow">((r) => { timer = setTimeout(() => r("slow"), ms); })]); }
+  catch { return null; }
+  finally { clearTimeout(timer); }
+}
+
 /** The SEC and Yahoo write BRK.B as BRK-B. Only A and B, because .L, .AX and similar are exchanges. */
 export const shareClass = (ticker: string) => ticker.replace(/\.([AB])$/, "-$1");
 
