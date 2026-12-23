@@ -35,12 +35,43 @@ export function varCvar(returns: number[], level = 0.95): { var: number; cvar: n
   return { var: -s[k - 1], cvar: -mean(s.slice(0, k)) };
 }
 
+/** Compounded yearly return: (product of (1 + r))^(252 / n) - 1. Returns 0 for an empty list and -1 for a total loss. */
+export function compoundAnnualReturn(returns: number[]): number {
+  if (!returns.length) return 0;
+  let wealth = 1;
+  for (const r of returns) {
+    wealth *= 1 + r;
+    if (wealth <= 0) return -1;
+  }
+  return Math.pow(wealth, TRADING_DAYS / returns.length) - 1;
+}
+
+export interface CashRate { rate: number; covered: boolean; from: string | null; to: string | null }
+
+/** Average 3 month Treasury yield (converted from % to a fraction) over the given dates. Returns 0% and covered: false if the series does not cover the dates. */
+export function cashRateForDates(dates: string[], points: { date: string; value: number }[]): CashRate {
+  if (!dates.length || !points.length) return { rate: 0, covered: false, from: points[0]?.date ?? null, to: points.at(-1)?.date ?? null };
+  const sorted = [...points].filter((p) => Number.isFinite(p.value)).sort((a, b) => a.date.localeCompare(b.date));
+  if (!sorted.length) return { rate: 0, covered: false, from: null, to: null };
+  const from = sorted[0].date, to = sorted.at(-1)!.date;
+  const start = dates[0], end = dates[dates.length - 1];
+  const gapDays = (a: string, b: string) => (Date.parse(a) - Date.parse(b)) / 86_400_000;
+  // Allow up to 7 calendar days at either end for weekends, bond market holidays and publication lag.
+  if (gapDays(from, start) > 7 || gapDays(end, to) > 7) return { rate: 0, covered: false, from, to };
+  const want = new Set(dates);
+  const matched = sorted.filter((p) => want.has(p.date)).map((p) => p.value);
+  if (!matched.length || matched.length < dates.length * 0.8) return { rate: 0, covered: false, from, to };
+  return { rate: mean(matched) / 100, covered: true, from, to };
+}
+
 export interface Stats { annualReturn: number; annualVol: number; sharpe: number | null; maxDrawdown: number; var95: number; cvar95: number; observations: number }
 export function stats(returns: number[], rf = 0): Stats {
-  const annualReturn = mean(returns) * TRADING_DAYS;
-  const annualVol = std(returns) * Math.sqrt(TRADING_DAYS);
+  if (!returns.length) return { annualReturn: 0, annualVol: 0, sharpe: null, maxDrawdown: 0, var95: 0, cvar95: 0, observations: 0 };
+  const annualReturn = compoundAnnualReturn(returns);
+  const meanAnnual = mean(returns) * TRADING_DAYS;
+  const annualVol = returns.length > 1 ? std(returns) * Math.sqrt(TRADING_DAYS) : 0;
   const v = varCvar(returns);
-  return { annualReturn, annualVol, sharpe: annualVol > 0 ? (annualReturn - rf) / annualVol : null, maxDrawdown: maxDrawdown(returns), var95: v.var, cvar95: v.cvar, observations: returns.length };
+  return { annualReturn, annualVol, sharpe: annualVol > 0 ? (meanAnnual - rf) / annualVol : null, maxDrawdown: maxDrawdown(returns), var95: v.var, cvar95: v.cvar, observations: returns.length };
 }
 
 export const portfolioReturns = (rows: number[][], w: number[]) => rows.map((r) => r.reduce((s, v, i) => s + v * w[i], 0));

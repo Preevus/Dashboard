@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { backtest, stats } from "../src/lib/analytics";
 import { CATALOG, findItem, lastMove, macroLink, monthsAgo, nameFor, num, readChange, startMeasure, upDown, withUnit } from "../src/lib/catalog";
 import { goodWay, GROUPS, reading, row, SIGNALS, turn, value, type Measure } from "../src/lib/economy";
 import { parseRef } from "../src/lib/refs-client";
@@ -82,6 +83,10 @@ describe("short selling, links and portfolios", () => {
     const only = portfolioStory(["A", "B"], rows.map((r) => r.slice(0, 2)), [1, 0], rows.map((r) => r[0]));
     expect(only.riskiest.share).toBeCloseTo(1, 9); expect(only.beta).toBeCloseTo(1, 9); expect(only.gap).toBeCloseTo(0, 12);
     expect(portfolioStory(["A", "B"], [[0, 0], [0, 0], [0, 0]], [0.5, 0.5], null)).toMatchObject({ closest: null, beta: null, gap: null });
+    const swing = [[0.1, 0.1], [-0.1, -0.1]], benchFlat = [0, 0];
+    const swingStory = portfolioStory(["A", "B"], swing, [0.5, 0.5], benchFlat);
+    expect(swingStory.gap).toBeCloseTo(stats(backtest(swing, [0.5, 0.5], 21)).annualReturn - stats(benchFlat).annualReturn, 10);
+    expect(swingStory.gap!).toBeLessThan(0);
   });
 });
 

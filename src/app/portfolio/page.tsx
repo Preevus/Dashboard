@@ -6,7 +6,9 @@ import { EChart } from "@/components/EChart";
 import { fmtDate } from "@/lib/format";
 import { useVault } from "@/components/Providers";
 import { onEnter, ErrorBanner, ProvenancePill, Section, PageHeader } from "@/components/ui";
-import { backtest, columns, corr, equity, frontier, portfolioReturns, projectCapped, riskParity, stats } from "@/lib/analytics";
+import { backtest, cashRateForDates, columns, corr, equity, frontier, mean, projectCapped, riskParity, stats, TRADING_DAYS, type CashRate } from "@/lib/analytics";
+import { proxyFetch } from "@/lib/client-fetch";
+import type { Series } from "@/lib/series";
 import { TakeawayGrid } from "@/components/report";
 import { Empty, NeedsKey, Verdict } from "@/components/summary";
 import { num } from "@/lib/catalog";
@@ -24,7 +26,7 @@ export default function PortfolioLab() {
   const [weights, setWeights] = useState("25, 25, 25, 25");
   const [benchmark, setBenchmark] = useState("SPY");
   const [cap, setCap] = useState("100");
-  const [set, setSet] = useState<{ p: PriceSet; syms: string[]; mine: number[]; bench: string | null; cap: number } | null>(null);
+  const [set, setSet] = useState<{ p: PriceSet; syms: string[]; mine: number[]; bench: string | null; cap: number; cash: CashRate & { failed?: boolean } } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -42,8 +44,12 @@ export default function PortfolioLab() {
       projectCapped(syms.map(() => 0), c);
       const bench = parseSymbols(benchmark, 1)[0] ?? null;
       const all = bench && !syms.includes(bench) ? [...syms, bench] : syms;
-      const p = await loadReturns(all, keys, serviceOn);
-      setSet({ p, syms, mine: raw.map((x) => x / total), bench, cap: c });
+      const [p, treasury] = await Promise.all([
+        loadReturns(all, keys, serviceOn),
+        proxyFetch<Series>("ust", { series: "ust:nominal/3_mo" }).catch(() => null),
+      ]);
+      const cash = treasury ? cashRateForDates(p.matrix.dates, treasury.points) : { rate: 0, covered: false, from: null, to: null, failed: true };
+      setSet({ p, syms, mine: raw.map((x) => x / total), bench, cap: c, cash });
     } catch (e) { setErr((e as Error).message); }
     setBusy(false);
   }
@@ -53,28 +59,32 @@ export default function PortfolioLab() {
     const { p, syms, mine, bench } = set;
     const idx = syms.map((s) => p.matrix.columns.indexOf(s));
     const rows = p.matrix.data.map((r) => idx.map((i) => r[i]));
-    const f = frontier(rows, set.cap);
+    const rf = set.cash.rate;
+    const f = frontier(rows, set.cap, rf);
     const books = [
       { name: "Your weights", w: mine },
       { name: "Minimum variance", w: f.minVar },
       { name: "Best Sharpe", w: f.maxSharpe },
       ...[riskParity(rows)].flatMap((w) => (w ? [{ name: "Risk parity", w }] : [])),
-    ].map((b) => ({ ...b, s: stats(portfolioReturns(rows, b.w)), path: equity(backtest(rows, b.w, 21)) }));
+    ].map((b) => {
+      const rets = backtest(rows, b.w, 21);
+      return { ...b, meanRet: mean(rets) * TRADING_DAYS, s: stats(rets, rf), path: equity(rets) };
+    });
     const bi = bench ? p.matrix.columns.indexOf(bench) : -1;
     const benchRow = bi >= 0 ? p.matrix.data.map((r) => r[bi]) : null;
     const cols = columns(rows);
     const heat = cols.flatMap((a, i) => cols.map((b, j) => [i, j, Number.isFinite(corr(a, b)) ? Number(corr(a, b).toFixed(2)) : "-"]));
-    const benchStats = benchRow ? stats(benchRow) : null;
+    const benchStats = benchRow ? stats(benchRow, rf) : null;
     return { books, f, heat, benchRow, benchStats, story: portfolioStory(syms, rows, mine, benchRow), syms, dates: [p.matrix.dates[0], ...p.matrix.dates] };
   }, [set]);
 
   const charts = useMemo(() => model && ({
     frontier: {
-      tooltip: { trigger: "item", formatter: (p: unknown) => { const { seriesName, data } = p as { seriesName: string; data: number[] }; return `${seriesName}<br>Swing ${data[0].toFixed(1)}%, return ${data[1].toFixed(1)}%`; } }, legend: { top: 0 }, grid: { left: 56, right: 24, top: 64, bottom: 48 },
-      xAxis: { type: "value", name: "Yearly swing (volatility) %", nameLocation: "middle", nameGap: 28, scale: true }, yAxis: { type: "value", name: "Yearly return %", scale: true },
+      tooltip: { trigger: "item", formatter: (p: unknown) => { const { seriesName, data } = p as { seriesName: string; data: number[] }; return `${seriesName}<br>Swing ${data[0].toFixed(1)}%, average return ${data[1].toFixed(1)}%`; } }, legend: { top: 0 }, grid: { left: 56, right: 24, top: 64, bottom: 48 },
+      xAxis: { type: "value", name: "Yearly swing (volatility) %", nameLocation: "middle", nameGap: 28, scale: true }, yAxis: { type: "value", name: "Average yearly return %", scale: true },
       series: [
         { name: "Efficient frontier", type: "line", showSymbol: false, data: model.f.points.map((x) => [+(x.vol * 100).toFixed(2), +(x.ret * 100).toFixed(2)]) },
-        ...model.books.map((b) => ({ name: b.name, type: "scatter" as const, symbolSize: 14, data: [[+(b.s.annualVol * 100).toFixed(2), +(b.s.annualReturn * 100).toFixed(2)]] })),
+        ...model.books.map((b) => ({ name: b.name, type: "scatter" as const, symbolSize: 14, data: [[+(b.s.annualVol * 100).toFixed(2), +(b.meanRet * 100).toFixed(2)]] })),
       ],
     } as EChartsOption,
     growth: {
@@ -101,6 +111,11 @@ export default function PortfolioLab() {
     { label: "Best return for the risk, looking back", title: `${pct(best.s.annualReturn)} a year with ${pct(best.s.annualVol)} swings`, text: best.w.map((w, i) => ({ w, s: model.syms[i] })).filter((x) => x.w >= 0.005).sort((a, b) => b.w - a.w).map((x) => `${x.s} ${pct(x.w)}`).join(", "), tone: "info" },
   ] : [];
   const canLoad = serviceOn || ["massive", "alphavantage", "finimpulse", "eodhd"].some((k) => keys[k]);
+  const cashNote = !set ? ""
+    : set.cash.covered ? `Sharpe uses average yearly return over a ${num(set.cash.rate * 100, 2)}% cash rate, the average US 3 month Treasury yield over these dates.`
+    : set.cash.failed ? "US 3 month Treasury yields did not load, so Sharpe uses a 0% cash rate."
+    : set.cash.from && set.cash.to ? `US 3 month Treasury yields (${fmtDate(set.cash.from)} to ${fmtDate(set.cash.to)}) do not cover the full period, so Sharpe uses a 0% cash rate.`
+    : "US 3 month Treasury yields did not cover these dates, so Sharpe uses a 0% cash rate.";
   const even = () => { const n = parseSymbols(symbols, 100).length; if (n) setWeights(Array(n).fill(Number((100 / n).toFixed(2))).join(", ")); };
 
   return (
@@ -129,7 +144,7 @@ export default function PortfolioLab() {
             { label: "Return for the risk (Sharpe)", value: me.sharpe === null ? "none" : num(me.sharpe), note: bs?.sharpe != null ? `${set.bench} ${num(bs.sharpe)}` : undefined },
             { label: "A bad day (1 in 20)", value: `${pct(me.var95)} loss`, note: `averages ${pct(me.cvar95)} on those days` },
             ...(st.beta !== null ? [{ label: `Move for each 1% in ${set.bench}`, value: `${num(st.beta)}%`, note: "beta" }] : []),
-          ]}><p className="verdict-text">From {set.p.matrix.data.length} trading days, {fmtDate(set.p.matrix.dates[0])} to {fmtDate(set.p.matrix.dates.at(-1) ?? "")}.</p></Verdict>
+          ]}><p className="verdict-text">From {set.p.matrix.data.length} trading days, {fmtDate(set.p.matrix.dates[0])} to {fmtDate(set.p.matrix.dates.at(-1) ?? "")}.{!set.cash.covered ? ` ${cashNote}` : ""}</p></Verdict>
           <Section title="What to take from this"><TakeawayGrid points={cards} /></Section>
           <Section title="Your mix against three others">
             <div className="table-wrap" tabIndex={0}><table className="data-table stack">
@@ -140,9 +155,9 @@ export default function PortfolioLab() {
                   <td data-label="Max drawdown" className="num">{pct(b.s.maxDrawdown)}</td><td data-label="1 day VaR 95" className="num">{pct(b.s.var95)}</td><td data-label="1 day CVaR 95" className="num">{pct(b.s.cvar95)}</td></tr>
               ))}</tbody>
             </table></div>
-            <Text color="secondary">Return and volatility are annualised. Sharpe uses a zero risk free rate. Risk parity ignores the max weight{model.books.some((b) => b.name === "Risk parity") ? "." : ", and is left out here because one price never moves."}</Text>
+            <Text color="secondary">Returns are compounded yearly, rebalanced every 21 trading days. Volatility is annualised. {cashNote} Risk parity ignores the max weight{model.books.some((b) => b.name === "Risk parity") ? "." : ", and is left out here because one price never moves."}</Text>
           </Section>
-          <Section title="Return against risk"><EChart option={charts.frontier} /><Text color="secondary">Higher is more return and further left is a smoother ride. The line shows the best return these shares gave at each level of risk.</Text></Section>
+          <Section title="Return against risk"><EChart option={charts.frontier} /><Text color="secondary">Higher is more return and further left is a smoother ride. This chart uses average yearly returns, while the table above shows compounded returns.</Text></Section>
           <Section title="What $100 would have become"><EChart option={charts.growth} /><Text color="secondary">Weights are reset every 21 trading days. The suggested mixes are fitted on the same period they are tested on, so they look better here than they would going forward.</Text></Section>
           <Section title="Which shares move together"><Text color="secondary">1 means in step, 0 means no link, and below 0 means they move apart.</Text><EChart option={charts.heat} /><div className="pills">{set.p.provenance.map((p, i) => <ProvenancePill key={i} p={p} name={set.p.names[i]} />)}</div></Section>
         </>

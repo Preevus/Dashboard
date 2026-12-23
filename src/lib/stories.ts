@@ -1,5 +1,5 @@
 /** Plain readings of prices, short selling, two series and a portfolio. Pure, so each is unit tested. */
-import { cov, mean, regression, std, type Stats } from "./analytics";
+import { backtest, compoundAnnualReturn, cov, mean, portfolioReturns, regression, std, type Stats } from "./analytics";
 import type { Obs } from "./consumer";
 import type { Bar } from "./transform";
 
@@ -44,9 +44,9 @@ export function linkWords(r: number): string {
 export interface Book { name: string; w: number[]; s: Stats }
 export interface PortfolioStory { biggest: { symbol: string; w: number }; riskiest: { symbol: string; share: number }; closest: { a: string; b: string; r: number } | null; beta: number | null; gap: number | null }
 /** What stands out in the first book: its largest holding, which holding brings the most risk, and how it moved with the benchmark. */
-export function portfolioStory(symbols: string[], rows: number[][], w: number[], bench: number[] | null): PortfolioStory {
-  const cols = rows[0].map((_, j) => rows.map((r) => r[j])), port = rows.map((r) => r.reduce((s, v, i) => s + v * w[i], 0));
-  const total = cov(port, port), share = cols.map((c, i) => (total > 0 ? (w[i] * cov(c, port)) / total : 0));
+export function portfolioStory(symbols: string[], rows: number[][], w: number[], bench: number[] | null, rebalance = 21): PortfolioStory {
+  const cols = rows[0].map((_, j) => rows.map((r) => r[j])), fixed = portfolioReturns(rows, w), port = backtest(rows, w, rebalance);
+  const total = cov(fixed, fixed), share = cols.map((c, i) => (total > 0 ? (w[i] * cov(c, fixed)) / total : 0));
   const top = w.indexOf(Math.max(...w)), risky = share.indexOf(Math.max(...share));
   let closest: PortfolioStory["closest"] = null;
   for (let i = 0; i < cols.length; i++) for (let j = i + 1; j < cols.length; j++) {
@@ -54,5 +54,5 @@ export function portfolioStory(symbols: string[], rows: number[][], w: number[],
     if (Number.isFinite(r) && (!closest || r > closest.r)) closest = { a: symbols[i], b: symbols[j], r };
   }
   const ok = bench && std(bench) > 0;
-  return { biggest: { symbol: symbols[top], w: w[top] }, riskiest: { symbol: symbols[risky], share: share[risky] }, closest, beta: ok ? regression(bench, port).beta : null, gap: bench ? (mean(port) - mean(bench)) * 252 : null };
+  return { biggest: { symbol: symbols[top], w: w[top] }, riskiest: { symbol: symbols[risky], share: share[risky] }, closest, beta: ok ? regression(bench, port).beta : null, gap: bench ? compoundAnnualReturn(port) - compoundAnnualReturn(bench) : null };
 }
