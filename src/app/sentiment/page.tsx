@@ -188,7 +188,7 @@ export default function Sentiment() {
       <details className="source"><summary>How the scores work, and sources</summary>
         <p>The sentiment score is this dashboard&apos;s own model and describes conditions now. It does not forecast prices. A score of 50 is a measure&apos;s average over its latest 10 years, or less where the series is shorter. Each standard deviation in the calmer direction adds 20 points, limited to 0 to 100. Measures average into areas, and areas count equally.</p>
         <p>Earlier figures are placed on today&apos;s scale. A measure counts as improving or worsening when it moves 5 points or more, and an area or the total when it moves 3 or more. An area with a single measure needs 5. A futures position counts as more bullish or bearish when its rank moves 10 or more.</p>
-        <p>Riskier sectors are the cyclical ones and safer sectors are the defensive ones: staples, real estate, utilities and health care. One side leads when its average 1 month move is more than 1 point ahead.</p>
+        <p>Riskier sectors are the cyclical ones and safer sectors are the defensive ones: staples, real estate, utilities and health care. One side leads when its average 1 month move is more than 1% ahead.</p>
         <p>Sources: CBOE for the VIX, US Treasury for the yield curve, the CFTC for futures, Yahoo Finance for sectors, and FRED, Federal Reserve Bank of St. Louis, for the rest. FRED carries only 3 years of the high yield spread. See also <Link href="/consumer">Consumer health</Link> and <Link href="/economy">US economy</Link>.</p>
       </details>
     </div>

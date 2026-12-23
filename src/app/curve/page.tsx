@@ -58,8 +58,8 @@ export default function YieldCurve() {
       series: [rows.at(-1)!, ...(was ? [was] : [])].map((r, i) => ({ name: `${i ? when.replace(/^./, (c) => c.toUpperCase()) : "Latest"}, ${fmtDate(r.date)}`, type: "line" as const, symbolSize: 8, lineStyle: i ? { type: "dashed" as const, width: 2 } : { width: 3.5 }, data: TENORS.map(([k]) => r.v[k] ?? null) })),
     } as EChartsOption,
     spread: {
-      tooltip: { trigger: "axis", valueFormatter: (v) => `${num(Number(v))} points` }, legend: { top: 0 }, grid: { left: 48, right: 16, top: 40, bottom: 32 },
-      xAxis: { type: "time" }, yAxis: { type: "value" },
+      tooltip: { trigger: "axis", valueFormatter: (v) => `${num(Number(v))}%` }, legend: { top: 0 }, grid: { left: 48, right: 16, top: 40, bottom: 32 },
+      xAxis: { type: "time" }, yAxis: { type: "value", axisLabel: { formatter: "{value}%" } },
       series: ([["10 year less 2 year", "10_yr", "2_yr"], ["10 year less 3 month", "10_yr", "3_mo"]] as const).map(([name, a, b], i) => ({
         name, type: "line" as const, showSymbol: false, data: rows.filter((r) => a in r.v && b in r.v).map((r) => [r.date, Number((r.v[a] - r.v[b]).toFixed(2))]),
         ...(i ? {} : { markLine: { silent: true, symbol: "none", lineStyle: { color: "#b4232a", width: 2 }, label: { position: "insideStartBottom" as const, formatter: "Below this line the curve is inverted", color: "#b4232a" }, data: [{ yAxis: 0 }] } }),
@@ -70,7 +70,7 @@ export default function YieldCurve() {
   const gap = (r: Row | undefined, b: string) => (r && "10_yr" in r.v && b in r.v ? r.v["10_yr"] - r.v[b] : null);
   const g2 = gap(latest, "2_yr"), g3 = gap(latest, "3_mo"), g2was = gap(was, "2_yr"), under = [g2, g3].filter((x) => x !== null && x < 0).length;
   const shift = g2 !== null && g2was !== null ? g2 - g2was : null;
-  const stats: Stat[] = latest ? ["3_mo", "2_yr", "10_yr", "30_yr"].flatMap((k) => { const v = latest.v[k], b = was?.v[k]; if (v === undefined) return []; const d = b === undefined ? null : v - b; return [{ label: `${tenorName(k)} yield`, value: `${num(v)}%`, ...(d === null ? {} : { note: upDown(d, `${num(Math.abs(d))} points`), move: readChange("rate", d), arrow: arrowOf(Number(d.toFixed(2))) }) }]; }) : [];
+  const stats: Stat[] = latest ? ["3_mo", "2_yr", "10_yr", "30_yr"].flatMap((k) => { const v = latest.v[k], b = was?.v[k]; if (v === undefined) return []; const d = b === undefined ? null : v - b; return [{ label: `${tenorName(k)} yield`, value: `${num(v)}%`, ...(d === null ? {} : { note: upDown(d, `${num(Math.abs(d))}%`), move: readChange("rate", d), arrow: arrowOf(Number(d.toFixed(2))) }) }]; }) : [];
 
   let price: number | null = null;
   try {
@@ -88,14 +88,14 @@ export default function YieldCurve() {
           <Verdict label="Yield curve summary" side={<BackSwitch back={back} onBack={setBack} />} stats={stats} title={<>
             <span>The curve is <em className={under === 2 ? "weak" : under ? "mid" : "good"}>{under === 2 ? "inverted" : under ? "partly inverted" : "sloping up as normal"}</em>{shift === null ? "" : <> and <em className="mid">{shift >= 0.1 ? "getting steeper" : shift <= -0.1 ? "getting flatter" : "holding its shape"}</em></>}. </span>
           </>}>
-            <p className="verdict-text">{g2 !== null && <>The 10 year pays {num(Math.abs(g2))} points {g2 >= 0 ? "more" : "less"} than the 2 year{g2was !== null && `, against ${num(Math.abs(g2was))} ${g2was >= 0 ? "more" : "less"} ${when}`}. </>}{under ? "Short loans paying more than long ones has often come before a US recession." : "Lenders are paid more for lending longer, which is the usual state."}</p>
+            <p className="verdict-text">{g2 !== null && <>The 10 year pays {num(Math.abs(g2))}% {g2 >= 0 ? "more" : "less"} than the 2 year{g2was !== null && `, against ${num(Math.abs(g2was))}% ${g2was >= 0 ? "more" : "less"} ${when}`}. </>}{under ? "Short loans paying more than long ones has often come before a US recession." : "Lenders are paid more for lending longer, which is the usual state."}</p>
           </Verdict>
           <Section title={`The curve now and ${when}`}><EChart option={charts.curve} /></Section>
-          <Section title="How far long yields sit above short ones"><EChart option={charts.spread} /><Text color="secondary">The gap in percentage points over two years. An inverted curve has a gap below zero.</Text></Section>
+          <Section title="How far long yields sit above short ones"><EChart option={charts.spread} /><Text color="secondary">The long yield less the short yield, in %, over two years. An inverted curve has a gap below zero.</Text></Section>
           <Section title="Every length, now and before">
             <div className="table-wrap" tabIndex={0}><table className="data-table">
-              <thead><tr><th>Length</th><th className="num">Now</th><th className="num">{when.replace(/^./, (c) => c.toUpperCase())}</th><th>Change in points</th></tr></thead>
-              <tbody>{TENORS.filter(([k]) => k in latest.v).map(([k]) => { const b = was?.v[k], d = b === undefined ? null : latest.v[k] - b; return <tr key={k}><th scope="row">{tenorName(k)}</th><td className="num"><strong>{num(latest.v[k])}%</strong></td><td className="num">{b === undefined ? "No figure" : `${num(b)}%`}</td><td>{d !== null && <span className={`move ${readChange("rate", d)}`}>{upDown(d, num(Math.abs(d)))}</span>}</td></tr>; })}</tbody>
+              <thead><tr><th>Length</th><th className="num">Now</th><th className="num">{when.replace(/^./, (c) => c.toUpperCase())}</th><th>Change</th></tr></thead>
+              <tbody>{TENORS.filter(([k]) => k in latest.v).map(([k]) => { const b = was?.v[k], d = b === undefined ? null : latest.v[k] - b; return <tr key={k}><th scope="row">{tenorName(k)}</th><td className="num"><strong>{num(latest.v[k])}%</strong></td><td className="num">{b === undefined ? "No figure" : `${num(b)}%`}</td><td>{d !== null && <span className={`move ${readChange("rate", d)}`}>{upDown(d, `${num(Math.abs(d))}%`)}</span>}</td></tr>; })}</tbody>
             </table></div>
             <Text color="secondary">Yields at {fmtDate(latest.date)}. Red marks a rise, because existing bonds lose value when yields go up.</Text>
           </Section>

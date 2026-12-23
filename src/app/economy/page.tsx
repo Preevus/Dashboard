@@ -40,7 +40,7 @@ function Signals({ list }: { list: Reading[] }) {
         <tbody>{list.map((r) => <tr key={r.s.id}>
           <th scope="row">{r.s.label}<span className="sub">{fmtDate(r.date)}, {r.s.id}</span></th>
           <td data-label="Reading"><span className={`move ${r.warn ? "worse" : "better"}`}>{r.warn ? "Warning" : "Clear"}</span></td>
-          <td className="num" data-label="Now"><strong>{r.s.unit === "%" ? `${num(r.value, 1)}%` : `${num(r.value)} ${r.s.unit}`}</strong></td><td data-label="Warns when">{r.s.line}</td>
+          <td className="num" data-label="Now"><strong>{r.s.unit === "%" ? `${num(r.value, r.s.measure === "level" ? 2 : 1)}%` : `${num(r.value)} ${r.s.unit}`}</strong></td><td data-label="Warns when">{r.s.line}</td>
           <td className="spark-cell"><Spark points={r.history} /></td>
           <td><Button appearance="transparent" aria-label={`Chart ${r.s.label}`} aria-pressed={pick === r.s.id} onClick={() => setPick(pick === r.s.id ? null : r.s.id)}>Chart</Button></td>
         </tr>)}</tbody>
@@ -119,7 +119,7 @@ export default function Economy() {
   const facts = (list: (Turn | undefined)[]) => list.flatMap((t) => (t ? [{ name: t.r.m.label, now: value(t.r.m, t.r.value), was: t.was === null ? "" : value(t.r.m, t.was) === value(t.r.m, t.r.value) ? "unchanged" : `was ${value(t.r.m, t.was)}`, move: t.move }] : []));
   const worse = top("worse"), better = top("better"), span = back === 12 ? "year" : "3 months";
   const cards: Takeaway[] = [
-    ...(pce ? [{ label: "Inflation against the 2% goal", title: `${num(pce.r.value, 1)}%, ${Math.abs(pce.r.value - 2) < 0.05 ? "at the goal" : `${num(Math.abs(pce.r.value - 2), 1)} points ${pce.r.value > 2 ? "above" : "below"} it`}`, tone: pce.r.value > 2.5 ? "weak" : pce.r.value > 1.5 ? "good" : "mid", facts: facts([find("PCEPILFE"), find("CPIAUCSL"), find("CUSR0000SEHA")]) } as Takeaway] : []),
+    ...(pce ? [{ label: "Inflation against the 2% goal", title: `${num(pce.r.value, 1)}%, ${Math.abs(pce.r.value - 2) < 0.05 ? "at" : pce.r.value > 2 ? "above" : "below"} the 2% goal`, tone: pce.r.value > 2.5 ? "weak" : pce.r.value > 1.5 ? "good" : "mid", facts: facts([find("PCEPILFE"), find("CPIAUCSL"), find("CUSR0000SEHA")]) } as Takeaway] : []),
     ...(jobs ? [{ label: "Jobs", title: `Unemployment is ${num(jobs.r.value, 1)}%, ${jobs.text.toLowerCase()}`, tone: jobs.move === "worse" ? "weak" : jobs.move === "better" ? "good" : "mid", facts: facts([find("PAYEMS"), find("IC4WSA"), find("JTSJOL")]) } as Takeaway] : []),
     ...(all.length ? [
       { label: `Worsened most over the past ${span}`, title: worse[0]?.r.m.label ?? "Nothing clearly worse", facts: facts(worse), tone: worse.length ? "weak" : "mid" } as Takeaway,

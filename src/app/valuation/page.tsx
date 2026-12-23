@@ -156,7 +156,7 @@ export default function Valuation() {
             <thead><tr><th>Return you want</th>{grid[1].row.map((c) => <th key={c.g} className="num">{(c.g * 100).toFixed(1)}% growth after</th>)}</tr></thead>
             <tbody>{grid.map((g, i) => <tr key={g.r}><th scope="row">{(g.r * 100).toFixed(1)}%</th>{g.row.map((c, j) => <td key={c.g} className={`num ${c.v === null || market === null ? "" : c.v >= market ? "above" : "below"}${i === 1 && j === 1 ? " base" : ""}`}>{c.v == null ? "n/a" : num(c.v)}</td>)}</tr>)}</tbody>
           </table></div>
-          <Text color="secondary">Value per share when the return you want and the later growth each move by 1 point. {market !== null ? "Green is above the market price and red is below it. " : ""}The outlined box is your own case. Forecast cash is worth {fromM(result.pvFlows)} today and the years after it {fromM(result.pvTerminal)}.</Text>
+          <Text color="secondary">Value per share when the return you want and the later growth each move by 1%. {market !== null ? "Green is above the market price and red is below it. " : ""}The outlined box is your own case. Forecast cash is worth {fromM(result.pvFlows)} today and the years after it {fromM(result.pvTerminal)}.</Text>
         </Section>
       )}
     </div>

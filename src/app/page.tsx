@@ -38,16 +38,16 @@ function YearLine({ points, item, colour }: { points: Obs[]; item: Item; colour:
 
 function Tile({ item, s, err, back }: { item: Item; s?: Series; err?: string; back: Back }) {
   const last = s?.points.at(-1), was = s ? monthsAgo(s.points, back) : null, d = last && was ? last.value - was.value : null, move = POLICY.has(item.ref) && s ? lastMove(s.points) : null;
-  const colour = colourOf(item.ref), size = d === null ? "" : item.kind === "fx" ? `${num(Math.abs(d / was!.value) * 100, 1)}%` : `${num(Math.abs(d), item.digits)} points`;
+  const colour = colourOf(item.ref), size = d === null ? "" : item.kind === "fx" ? `${num(Math.abs(d / was!.value) * 100, 1)}%` : `${num(Math.abs(d), item.digits)}%`;
   return (
     <Card className="tile" style={{ "--tile": colour } as React.CSSProperties}>
       <h3 className="tile-label">{item.label}</h3>
       {last && s ? (
         <>
           <div className="big">{withUnit(last.value, item.unit === "%" ? "%" : "", item.digits)}</div>
-          <div>{d === null ? <span className="move steady">No figure {BACK_TEXT[back]}</span> : <><span className={`move ${readChange(item.kind, d, item.digits)}`}><span aria-hidden="true">{d > 0 ? "↑" : d < 0 ? "↓" : "→"}</span> {upDown(d, size, item.digits)}</span> <span className="muted">from {num(was!.value, item.digits)} {BACK_TEXT[back]}</span></>}</div>
+          <div>{d === null ? <span className="move steady">No figure {BACK_TEXT[back]}</span> : <><span className={`move ${readChange(item.kind, d, item.digits)}`}><span aria-hidden="true">{d > 0 ? "↑" : d < 0 ? "↓" : "→"}</span> {upDown(d, size, item.digits)}</span> <span className="muted">from {withUnit(was!.value, item.unit === "%" ? "%" : "", item.digits)} {BACK_TEXT[back]}</span></>}</div>
           <YearLine points={s.points} item={item} colour={colour} />
-          <div className="muted small">{move ? `Last moved ${move.by > 0 ? "up" : "down"} ${num(Math.abs(move.by), 2)} on ${fmtDate(move.date)}. ` : ""}{item.source}, {fmtDate(last.date)}</div>
+          <div className="muted small">{move ? `Last moved ${move.by > 0 ? "up" : "down"} ${num(Math.abs(move.by), 2)}% on ${fmtDate(move.date)}. ` : ""}{item.source}, {fmtDate(last.date)}</div>
           <Link href={macroLink(item.ref)}>See the full history</Link>
         </>
       ) : <p className="muted">{err ?? "Loading"}</p>}
@@ -76,8 +76,8 @@ export default function Home() {
           <span>Borrowing costs are <em className={up > down ? "weak" : down > up ? "good" : "mid"}>{up > down ? "mostly higher" : down > up ? "mostly lower" : up ? "mixed" : "unchanged"}</em> than {when}: {up ? `${up} of ${rates.length} are up` : ""}{up && down ? " and " : ""}{down ? `${down}${up ? "" : ` of ${rates.length}`} ${down === 1 ? "is" : "are"} down` : ""}{!up && !down ? "none has moved" : ""}. </span>
           {hasAud && <span>The Australian dollar is <em className={Math.abs(hasAud.pct) < 1 ? "mid" : hasAud.pct > 0 ? "good" : "weak"}>{Math.abs(hasAud.pct) < 1 ? "little changed" : hasAud.pct > 0 ? "stronger" : "weaker"}</em> at {num(hasAud.now.value, 4)} US dollars. </span>}
         </>}
-        stats={rates.map((r) => ({ label: r.item.label, value: `${num(r.now.value)}%`, note: upDown(r.d, `${num(Math.abs(r.d))} points`), move: readChange("rate", r.d), arrow: arrowOf(Number(r.d.toFixed(2))) }))}>
-        {ten && two && <p className="verdict-text">{ten.d > 0.004 ? "US yields have risen, so existing US government bonds have lost value." : ten.d < -0.004 ? "US yields have fallen, so existing US government bonds have gained value." : "The US 10 year yield is unchanged."} The 10 year pays {num(Math.abs(ten.now.value - two.now.value))} points {ten.now.value >= two.now.value ? "more" : "less"} than the 2 year.</p>}
+        stats={rates.map((r) => ({ label: r.item.label, value: `${num(r.now.value)}%`, note: upDown(r.d, `${num(Math.abs(r.d))}%`), move: readChange("rate", r.d), arrow: arrowOf(Number(r.d.toFixed(2))) }))}>
+        {ten && two && <p className="verdict-text">{ten.d > 0.004 ? "US yields have risen, so existing US government bonds have lost value." : ten.d < -0.004 ? "US yields have fallen, so existing US government bonds have gained value." : "The US 10 year yield is unchanged."} The 10 year pays {num(Math.abs(ten.now.value - two.now.value))}% {ten.now.value >= two.now.value ? "more" : "less"} than the 2 year.</p>}
       </Verdict>
       <h2 className="group-title">Interest rates</h2>
       <div className="tiles">{RATES.map((r) => <Tile key={r} item={findItem(r)!} s={got[r]} err={bad[r]} back={back} />)}</div>

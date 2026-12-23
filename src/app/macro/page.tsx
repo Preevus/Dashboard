@@ -99,7 +99,7 @@ export default function Macro() {
     if (!last) return null;
     const d = yearly ? 1 : digits, u = yearly ? "%" : unit, fmt = (v: number) => withUnit(v, u, d);
     const at = [["3 months ago", monthsAgo(pts, 3)], ["A year ago", monthsAgo(pts, 12)]] as const, ten = pts.filter((p) => p.date >= (monthsAgo(pts, 120)?.date ?? ""));
-    const gap = (v: number) => last.value - v, size = (v: number) => (u === "%" ? `${num(Math.abs(v), d)} points` : num(Math.abs(v), d));
+    const gap = (v: number) => last.value - v, size = (v: number) => (u === "%" ? `${num(Math.abs(v), d)}%` : num(Math.abs(v), d));
     const hi = ten.reduce((a, p) => (p.value > a.value ? p : a)), lo = ten.reduce((a, p) => (p.value < a.value ? p : a));
     return { yearly, last, fmt, year: at[1][1], gap, size, d, stats: [
       ...at.flatMap(([label, p]) => (p ? [{ label, value: fmt(p.value), note: `${upDown(gap(p.value), size(gap(p.value)), d)} since`, move: readChange(item?.kind, gap(p.value), d), arrow: arrowOf(Number(gap(p.value).toFixed(d))) }] : [])),

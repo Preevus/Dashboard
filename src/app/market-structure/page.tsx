@@ -69,7 +69,7 @@ export default function MarketStructure() {
         ]} />
       )}
       {PARTS.map((p) => { const s = got[p.id]; return s && <Section key={p.id} title={p.label}><Text>{p.about}</Text><Bars s={s} show={p.show} /><SeriesMeta s={s} name={`${p.label}, ${loaded}`} show={p.show} /></Section>; })}
-      <Text color="secondary">Source and owner of the data: FINRA. Its terms allow non-commercial personal or professional use, with FINRA credited. Daily volume counts as above or below usual when it is 5 points or more from the average shown.</Text>
+      <Text color="secondary">Source and owner of the data: FINRA. Its terms allow non-commercial personal or professional use, with FINRA credited. Daily volume counts as above or below usual when it is 5% or more of total volume away from the average shown.</Text>
     </div>
   );
 }

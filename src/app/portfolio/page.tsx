@@ -123,7 +123,7 @@ export default function PortfolioLab() {
         <>
           <Verdict label="Portfolio summary" title={<>
             <span>Your mix {me.annualReturn >= 0 ? "returned" : "lost"} <em className={me.annualReturn >= 0 ? "good" : "weak"}>{pct(Math.abs(me.annualReturn))}</em> a year, with a worst fall of <em className="weak">{pct(Math.abs(me.maxDrawdown))}</em>. </span>
-            {bs && st.gap !== null && <span>That is <em className={st.gap >= 0 ? "good" : "weak"}>{num(Math.abs(st.gap * 100), 1)} points a year {st.gap >= 0 ? "ahead of" : "behind"}</em> {set.bench}. </span>}
+            {bs && st.gap !== null && <span>That is <em className={st.gap >= 0 ? "good" : "weak"}>{num(Math.abs(st.gap * 100), 1)}% a year {st.gap >= 0 ? "ahead of" : "behind"}</em> {set.bench}. </span>}
           </>} stats={[
             { label: "Yearly swing (volatility)", value: pct(me.annualVol), note: bs ? `${set.bench} ${pct(bs.annualVol)}` : undefined },
             { label: "Return for the risk (Sharpe)", value: me.sharpe === null ? "none" : num(me.sharpe), note: bs?.sharpe != null ? `${set.bench} ${num(bs.sharpe)}` : undefined },

@@ -12,14 +12,14 @@ export const MOVE_TEXT: Record<Move, string> = { better: "Improving", worse: "Wo
 /** A quarter of a standard deviation for one measure, and a smaller step for an average of several. */
 const MEASURE_STEP = 5, AVERAGE_STEP = 3;
 
-type Unit = "%" | "points" | "index" | "count" | "thousands" | "of income";
+type Unit = "%" | "index" | "count" | "thousands" | "of income";
 /** Plain name, unit and decimals. Anything not listed keeps its label and is a percentage. */
 export const INFO: Record<string, [name: string, unit?: Unit, decimals?: number]> = {
   UMCSENT: ["Consumer sentiment (Michigan)", "index", 1], MICH: ["Inflation people expect next year"], UNRATE: ["Unemployment"], U6RATE: ["Underemployment"],
-  SAHMREALTIME: ["Sahm rule recession signal", "points", 2], PAYEMS: ["Jobs growth over the year"], ICSA: ["New jobless claims a week", "count"], JTSQUR: ["Workers quitting for other jobs"],
-  JTSJOL: ["Job openings", "thousands"], PSAVERT: ["Share of income saved"], DSPIC96: ["Real income growth"], REALWAGE: ["Wage growth after inflation", "points"],
+  SAHMREALTIME: ["Sahm rule recession signal", "%", 2], PAYEMS: ["Jobs growth over the year"], ICSA: ["New jobless claims a week", "count"], JTSQUR: ["Workers quitting for other jobs"],
+  JTSJOL: ["Job openings", "thousands"], PSAVERT: ["Share of income saved"], DSPIC96: ["Real income growth"], REALWAGE: ["Wage growth after inflation"],
   PCEC96: ["Real spending growth"], RRSFS: ["Real retail sales growth"], CPIAUCSL: ["Inflation"], GASREGW: ["Petrol price over the year"], MORTGAGE30US: ["30 year mortgage rate", "%", 2],
-  REVGAP: ["Card debt growth above income growth", "points"], NFCICREDIT: ["Credit stress index", "index", 2],
+  REVGAP: ["Card debt growth above income growth"], NFCICREDIT: ["Credit stress index", "index", 2],
   DRALACBS: ["Late on any bank loan", "%", 2], DRCCLACBS: ["Late on credit cards", "%", 2], DRCLACBS: ["Late on consumer loans", "%", 2], DROCLACBS: ["Late on other consumer loans", "%", 2],
   DRSFRMACBS: ["Late on mortgages", "%", 2], CORCCACBS: ["Card debt written off", "%", 2], CORCACBS: ["Consumer loans written off", "%", 2],
   RCCCBBALDPD30P: ["Card balances 30+ days late", "%", 2], RCCCBBALDPD60P: ["Card balances 60+ days late", "%", 2], RCCCBBALDPD90P: ["Card balances 90+ days late", "%", 2],
@@ -44,15 +44,14 @@ export function show(s: Scored, n: number): string {
   if (unit === "count") return plain(n, 0);
   if (unit === "thousands") return `${plain(n / 1000, 2)}m`;
   if (unit === "index") return plain(n, d);
-  if (unit === "points") return `${plain(n, d)} points`;
   return `${plain(n, d)}%${unit === "of income" ? " of income" : ""}`;
 }
-/** The size of a change. A move between two percentages is in percentage points. */
+/** The size of a change. A move in a rate is in %, the difference between the two figures. */
 export function showChange(s: Scored, change: number): string {
   const [, unit = "%", d = 1] = INFO[s.ind.id] ?? [], n = Math.abs(change);
   if (unit === "count") return plain(n, 0);
   if (unit === "thousands") return `${plain(n / 1000, 2)}m`;
-  return unit === "index" ? plain(n, d) : `${plain(n, d)} points`;
+  return unit === "index" ? plain(n, d) : show(s, n);
 }
 
 const month = (d: string) => Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7)) - 1;

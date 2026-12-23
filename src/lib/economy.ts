@@ -46,7 +46,7 @@ export const GROUPS: { name: string; note: string; items: Measure[] }[] = [
   ] },
   { name: "Rates and the Fed", note: "Interest rates, the Federal Reserve's balance sheet and foreign demand for US government debt.", items: [
     rate("DFF", "Federal funds rate", "D"), rate("DGS3MO", "Treasury 3 month", "D"), rate("DGS2", "Treasury 2 year", "D"), rate("DGS10", "Treasury 10 year", "D"), rate("DGS30", "Treasury 30 year", "D"), rate("DFII10", "Treasury 10 year after inflation", "D"),
-    rate("T10Y2Y", "10 year less 2 year", "D", "points"), rate("T10Y3M", "10 year less 3 month", "D", "points"), level("WALCL", "Federal Reserve total assets", "USD trillion", "W", 1e6),
+    rate("T10Y2Y", "10 year less 2 year", "D"), rate("T10Y3M", "10 year less 3 month", "D"), level("WALCL", "Federal Reserve total assets", "USD trillion", "W", 1e6),
     level("FDHBFIN", "Federal debt held by foreigners", "USD trillion", "Q", 1000), { ...level("FORTREASNET99996", "Foreign net purchases of Treasuries", "USD billion", "M", 1000), points: true },
   ] },
   { name: "Households and debt", note: "Income, saving and late payments. Consumer health scores these and more.", items: [
@@ -82,10 +82,10 @@ const below = (id: string, label: string, freq: Freq = "M", measure: Signal["mea
  * The rest are plain tests chosen for this dashboard.
  */
 export const SIGNALS: Signal[] = [
-  { id: "SAHMREALTIME", label: "Sahm rule, rise in unemployment", line: "0.50 points or more", freq: "M", measure: "level", unit: "points", warn: (v) => v >= 0.5 },
+  { id: "SAHMREALTIME", label: "Sahm rule, rise in unemployment", line: "0.50% or more", freq: "M", measure: "level", unit: "%", warn: (v) => v >= 0.5 },
   { id: "RECPROUSM156N", label: "Chauvet and Piger recession probability", line: "50% or more", freq: "M", measure: "level", unit: "%", warn: (v) => v >= 50 },
-  below("T10Y3M", "10 year less 3 month Treasury", "D", "level", "Below zero", "points"),
-  below("T10Y2Y", "10 year less 2 year Treasury", "D", "level", "Below zero", "points"),
+  below("T10Y3M", "10 year less 3 month Treasury", "D", "level", "Below zero"),
+  below("T10Y2Y", "10 year less 2 year Treasury", "D", "level", "Below zero"),
   { id: "IC4WSA", label: "New jobless claims, 4 week average", line: "Up 10% or more on a year earlier", freq: "W", measure: "yoy", unit: "%", warn: (v) => v >= 10 },
   below("PAYEMS", "Payroll jobs"), below("TEMPHELPS", "Temporary help jobs"), below("PERMIT", "Building permits"), below("INDPRO", "Industrial production"),
   below("W875RX1", "Real income without government benefits"), below("GDPC1", "Real GDP", "Q", "step", "Lower than the quarter before"),
@@ -119,7 +119,7 @@ export function turn(r: Row, back: Back): Turn {
   const relative = !r.m.points && was !== null && was > 0;
   const size = diff === null ? 0 : relative ? (diff / was!) / 0.08 : sd > 0 ? diff / sd : 0;
   const way = Math.abs(size) < 0.25 ? "flat" : size > 0 ? "up" : "down", good = goodWay(r.m.id);
-  const amount = diff === null ? "" : relative ? `${num(Math.abs((diff / was!) * 100), 1)}%` : r.m.unit.startsWith("%") || r.m.unit === "points" ? `${num(Math.abs(diff), 2)} points` : withUnit(Math.abs(diff), r.m.unit, 2);
+  const amount = diff === null ? "" : relative ? `${num(Math.abs((diff / was!) * 100), 1)}%` : r.m.unit.startsWith("%") ? `${num(Math.abs(diff), 2)}%` : withUnit(Math.abs(diff), r.m.unit, 2);
   const text = diff === null ? "No earlier figure" : Number(diff.toFixed(2)) === 0 ? "No change" : `${diff > 0 ? "Up" : "Down"} ${amount}`;
   return { r, was, diff, size, way, move: diff === null ? null : way === "flat" || !good ? "steady" : (way === "up") === (good > 0) ? "better" : "worse", text };
 }

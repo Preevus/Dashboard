@@ -61,6 +61,6 @@ describe("consumer takeaways", () => {
   });
   it("formats units plainly", () => {
     const f = (id: string, n: number) => show(scoreIndicator(by(id), months(24, (i) => i)), n);
-    expect([f("ICSA", 188000), f("JTSJOL", 7739), f("HNONWPDPI", 810.51), f("UMCSENT", 51.5), f("SAHMREALTIME", -0.001)]).toEqual(["188,000", "7.74m", "811% of income", "51.5", "0.00 points"]);
+    expect([f("ICSA", 188000), f("JTSJOL", 7739), f("HNONWPDPI", 810.51), f("UMCSENT", 51.5), f("SAHMREALTIME", -0.001)]).toEqual(["188,000", "7.74m", "811% of income", "51.5", "0.00%"]);
   });
 });
