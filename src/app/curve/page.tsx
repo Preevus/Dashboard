@@ -8,7 +8,7 @@ import { arrowOf, Verdict, type Stat } from "@/components/summary";
 import { ErrorBanner, Section, PageHeader } from "@/components/ui";
 import { CURVES, newYearGap, parseCurveCsv } from "@/lib/adapters/ust";
 import { priceOffCurve, type CurvePoint } from "@/lib/analytics";
-import { num, readChange, upDown } from "@/lib/catalog";
+import { basisPoints, num, readChange, upDown } from "@/lib/catalog";
 import { tracked } from "@/lib/client-fetch";
 import { BACK_TEXT, type Back } from "@/lib/consumer-story";
 import { fmtDate } from "@/lib/format";
@@ -70,7 +70,7 @@ export default function YieldCurve() {
   const gap = (r: Row | undefined, b: string) => (r && "10_yr" in r.v && b in r.v ? r.v["10_yr"] - r.v[b] : null);
   const g2 = gap(latest, "2_yr"), g3 = gap(latest, "3_mo"), g2was = gap(was, "2_yr"), under = [g2, g3].filter((x) => x !== null && x < 0).length;
   const shift = g2 !== null && g2was !== null ? g2 - g2was : null;
-  const stats: Stat[] = latest ? ["3_mo", "2_yr", "10_yr", "30_yr"].flatMap((k) => { const v = latest.v[k], b = was?.v[k]; if (v === undefined) return []; const d = b === undefined ? null : v - b; return [{ label: `${tenorName(k)} yield`, value: `${num(v)}%`, ...(d === null ? {} : { note: upDown(d, `${num(Math.abs(d))}%`), move: readChange("rate", d), arrow: arrowOf(Number(d.toFixed(2))) }) }]; }) : [];
+  const stats: Stat[] = latest ? ["3_mo", "2_yr", "10_yr", "30_yr"].flatMap((k) => { const v = latest.v[k], b = was?.v[k]; if (v === undefined) return []; const d = b === undefined ? null : v - b; return [{ label: `${tenorName(k)} yield`, value: `${num(v)}%`, ...(d === null ? {} : { note: upDown(d, basisPoints(d)), move: readChange("rate", d), arrow: arrowOf(Number(d.toFixed(2))) }) }]; }) : [];
 
   let price: number | null = null;
   try {
@@ -95,7 +95,7 @@ export default function YieldCurve() {
           <Section title="Every length, now and before">
             <div className="table-wrap" tabIndex={0}><table className="data-table">
               <thead><tr><th>Length</th><th className="num">Now</th><th className="num">{when.replace(/^./, (c) => c.toUpperCase())}</th><th>Change</th></tr></thead>
-              <tbody>{TENORS.filter(([k]) => k in latest.v).map(([k]) => { const b = was?.v[k], d = b === undefined ? null : latest.v[k] - b; return <tr key={k}><th scope="row">{tenorName(k)}</th><td className="num"><strong>{num(latest.v[k])}%</strong></td><td className="num">{b === undefined ? "No figure" : `${num(b)}%`}</td><td>{d !== null && <span className={`move ${readChange("rate", d)}`}>{upDown(d, `${num(Math.abs(d))}%`)}</span>}</td></tr>; })}</tbody>
+              <tbody>{TENORS.filter(([k]) => k in latest.v).map(([k]) => { const b = was?.v[k], d = b === undefined ? null : latest.v[k] - b; return <tr key={k}><th scope="row">{tenorName(k)}</th><td className="num"><strong>{num(latest.v[k])}%</strong></td><td className="num">{b === undefined ? "No figure" : `${num(b)}%`}</td><td>{d !== null && <span className={`move ${readChange("rate", d)}`}>{upDown(d, basisPoints(d))}</span>}</td></tr>; })}</tbody>
             </table></div>
             <Text color="secondary">Yields at {fmtDate(latest.date)}. Red marks a rise, because existing bonds lose value when yields go up.</Text>
           </Section>

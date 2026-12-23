@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { AU_INDICATORS, INDICATORS, scoreIndicator, type Obs } from "@/lib/consumer";
-import { ABOUT, area, areas, fact, INFO, movers, scoreAt, show, takeaways, valueAt, view } from "@/lib/consumer-story";
+import { basisPoints } from "@/lib/catalog";
+import { ABOUT, area, areas, fact, INFO, movers, scoreAt, show, showChange, takeaways, valueAt, view } from "@/lib/consumer-story";
 
 const by = (id: string) => INDICATORS.find((i) => i.id === id)!;
 const au = (id: string) => AU_INDICATORS.find((i) => i.id === id)!;
@@ -58,6 +59,10 @@ describe("consumer takeaways", () => {
     expect(t[1].title).toMatch(/^Income and spending: healthier/);
     expect(t[2].facts![0]).toMatchObject({ move: "worse" });
     expect(takeaways([], 12)).toEqual([]);
+  });
+  it("gives a level in % and its move in basis points", () => {
+    const s = scoreIndicator(by("MORTGAGE30US"), months(24, (i) => i));
+    expect([show(s, 4.85), showChange(s, 1.25), showChange(s, -0.01), basisPoints(4.85 - 3.6)]).toEqual(["4.85%", "125 basis points", "1 basis point", "125 basis points"]);
   });
   it("formats units plainly", () => {
     const f = (id: string, n: number) => show(scoreIndicator(by(id), months(24, (i) => i)), n);

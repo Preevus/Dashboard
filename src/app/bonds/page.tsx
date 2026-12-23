@@ -6,7 +6,7 @@ import { EChart } from "@/components/EChart";
 import { Switch, Verdict } from "@/components/summary";
 import { ErrorBanner, PageHeader, Section } from "@/components/ui";
 import { priceFromYield, risk, yieldFromPrice, type Bond } from "@/lib/bond";
-import { num } from "@/lib/catalog";
+import { basisPoints, num } from "@/lib/catalog";
 
 const read = (s: string) => (s.trim() === "" ? NaN : Number(s));
 type Known = "price" | "yield";
@@ -51,18 +51,18 @@ export default function Bonds() {
         <>
           <Verdict label="Bond summary" title={<>
             <span>{known === "price" ? <>At {num(out.p)} this bond yields <em>{num(out.y * 100)}%</em> a year. </> : <>At a yield of {num(out.y * 100)}% this bond is worth <em>{num(out.p)}</em>. </>}</span>
-            {plus && <span>If yields rise by 1%, its price falls <em className="weak">{num(Math.abs(plus.pct), 1)}%</em> to {num(plus.p)}. </span>}
+            {plus && <span>If yields rise 100 basis points, its price falls <em className="weak">{num(Math.abs(plus.pct), 1)}%</em> to {num(plus.p)}. </span>}
           </>} stats={[
             { label: "Price against face value", value: par ? "At par" : gap < 0 ? "Discount" : "Premium", note: par ? "Coupon and yield are equal" : `${num(Math.abs(gap))} ${gap < 0 ? "below" : "above"} face value` },
             { label: "Average time to be repaid", value: `${num(out.r.macaulay, 1)} years`, note: "Macaulay duration" },
-            { label: "Rate sensitivity", value: num(out.r.modified, 2), note: "modified duration, % price move when yields move 1%" },
+            { label: "Rate sensitivity", value: num(out.r.modified, 2), note: "modified duration, % price move when yields move 100 basis points" },
           ]} />
           <div className="split">
             <Section title="Price at each yield"><div className="chart-mid"><EChart option={chart} label="Chart of the bond price at each yield" /></div><Text color="secondary">Price falls as yield rises. The line bends, so a fall in yields adds a little more than the same rise takes away.</Text></Section>
             <Section title="If yields move">
               <div className="table-wrap" tabIndex={0}><table className="data-table">
                 <thead><tr><th>Yields</th><th className="num">New price</th><th>Change</th></tr></thead>
-                <tbody>{shocks.map((s) => <tr key={s.d}><th scope="row">{s.d > 0 ? "Up" : "Down"} {Math.abs(s.d)}%</th><td className="num">{num(s.p)}</td><td><span className={`move ${s.pct > 0 ? "better" : "worse"}`}>{s.pct > 0 ? "Up" : "Down"} {num(Math.abs(s.pct), 1)}%</span></td></tr>)}</tbody>
+                <tbody>{shocks.map((s) => <tr key={s.d}><th scope="row">{s.d > 0 ? "Up" : "Down"} {basisPoints(s.d)}</th><td className="num">{num(s.p)}</td><td><span className={`move ${s.pct > 0 ? "better" : "worse"}`}>{s.pct > 0 ? "Up" : "Down"} {num(Math.abs(s.pct), 1)}%</span></td></tr>)}</tbody>
               </table></div>
             </Section>
           </div>
@@ -70,7 +70,7 @@ export default function Bonds() {
             <div className="table-wrap" tabIndex={0}><table className="data-table"><tbody>
               <tr><th scope="row">Yield to maturity</th><td className="num">{(out.y * 100).toFixed(4)}%</td></tr><tr><th scope="row">Price</th><td className="num">{out.p.toFixed(4)}</td></tr>
               <tr><th scope="row">Macaulay duration</th><td className="num">{out.r.macaulay.toFixed(4)} years</td></tr><tr><th scope="row">Modified duration</th><td className="num">{out.r.modified.toFixed(4)}</td></tr>
-              <tr><th scope="row">Convexity</th><td className="num">{out.r.convexity.toFixed(4)}</td></tr><tr><th scope="row">DV01, price move when the yield moves 0.01%</th><td className="num">{out.r.dv01.toFixed(5)}</td></tr>
+              <tr><th scope="row">Convexity</th><td className="num">{out.r.convexity.toFixed(4)}</td></tr><tr><th scope="row">DV01, price move when the yield moves 1 basis point</th><td className="num">{out.r.dv01.toFixed(5)}</td></tr>
             </tbody></table></div>
             <p>Fixed coupons, priced on a coupon date with no accrued interest. Yields are yearly rates compounded at the payment frequency. Worked out in your browser.</p>
           </details>

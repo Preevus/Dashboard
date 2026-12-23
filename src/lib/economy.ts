@@ -2,7 +2,7 @@
 import type { Obs } from "./consumer";
 import { std } from "./analytics";
 import { follow, type Progress } from "./progress";
-import { num, withUnit } from "./catalog";
+import { basisPoints, num, withUnit } from "./catalog";
 import { earlier, type Back, type Move } from "./consumer-story";
 import { fredObservations } from "./fred-client";
 import { applyMeasure } from "./transform";
@@ -119,7 +119,7 @@ export function turn(r: Row, back: Back): Turn {
   const relative = !r.m.points && was !== null && was > 0;
   const size = diff === null ? 0 : relative ? (diff / was!) / 0.08 : sd > 0 ? diff / sd : 0;
   const way = Math.abs(size) < 0.25 ? "flat" : size > 0 ? "up" : "down", good = goodWay(r.m.id);
-  const amount = diff === null ? "" : relative ? `${num(Math.abs((diff / was!) * 100), 1)}%` : r.m.unit.startsWith("%") ? `${num(Math.abs(diff), 2)}%` : withUnit(Math.abs(diff), r.m.unit, 2);
+  const amount = diff === null ? "" : relative ? `${num(Math.abs((diff / was!) * 100), 1)}%` : r.m.unit.startsWith("%") ? basisPoints(diff) : withUnit(Math.abs(diff), r.m.unit, 2);
   const text = diff === null ? "No earlier figure" : Number(diff.toFixed(2)) === 0 ? "No change" : `${diff > 0 ? "Up" : "Down"} ${amount}`;
   return { r, was, diff, size, way, move: diff === null ? null : way === "flat" || !good ? "steady" : (way === "up") === (good > 0) ? "better" : "worse", text };
 }

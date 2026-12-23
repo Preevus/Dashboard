@@ -58,6 +58,8 @@ export function num(n: number, digits = 2): string {
   const r = Number(n.toFixed(digits)) || 0;
   return r.toLocaleString("en-AU", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
+/** The size of a move in a percentage, in basis points. Levels stay in %: 3.60% to 4.85% is up 125 basis points. */
+export const basisPoints = (change: number) => { const n = num(Math.abs(change) * 100, 0); return `${n} basis point${n === "1" ? "" : "s"}`; };
 export const withUnit = (n: number, unit: string, digits = 2) => (unit === "%" ? `${num(n, digits)}%` : unit ? `${num(n, digits)} ${unit}` : num(n, digits));
 
 const DAY = 86_400_000;

@@ -86,7 +86,7 @@ describe("US economy direction", () => {
   const rate: Measure = { id: "UNRATE", label: "Unemployment rate", unit: "%", freq: "M", points: true };
   it("judges a rate by its own spread and by which way is good", () => {
     const up = turn(row(rate, months(180, (i) => 4 + Math.sin(i / 9) * 0.5 + (i === 179 ? 1 : 0))), 12);
-    expect(up.way).toBe("up"); expect(up.move).toBe("worse"); expect(up.text).toMatch(/^Up [\d.]+%$/);
+    expect(up.way).toBe("up"); expect(up.move).toBe("worse"); expect(up.text).toMatch(/^Up \d+ basis points$/);
     expect(turn(row({ ...rate, id: "GDPC1" }, months(180, (i) => 2 + (i === 179 ? 1 : 0) + Math.sin(i / 9) * 0.5)), 12).move).toBe("better");
   });
   it("needs 2% before a level counts", () => {

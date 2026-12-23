@@ -2,6 +2,7 @@
  * Turns scored measures into plain takeaways: how healthy, which way it is moving and why.
  * Earlier values are scored on today's scale (the latest 10 year average and spread), so a score only moves when the figure itself moves.
  */
+import { basisPoints } from "./catalog";
 import { mean } from "./analytics";
 import type { Indicator, Obs, Scored } from "./consumer";
 
@@ -46,12 +47,12 @@ export function show(s: Scored, n: number): string {
   if (unit === "index") return plain(n, d);
   return `${plain(n, d)}%${unit === "of income" ? " of income" : ""}`;
 }
-/** The size of a change. A move in a rate is in %, the difference between the two figures. */
+/** The size of a change. A move in a percentage is in basis points. */
 export function showChange(s: Scored, change: number): string {
   const [, unit = "%", d = 1] = INFO[s.ind.id] ?? [], n = Math.abs(change);
   if (unit === "count") return plain(n, 0);
   if (unit === "thousands") return `${plain(n / 1000, 2)}m`;
-  return unit === "index" ? plain(n, d) : show(s, n);
+  return unit === "index" ? plain(n, d) : unit === "%" ? basisPoints(n) : show(s, n);
 }
 
 const month = (d: string) => Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7)) - 1;
