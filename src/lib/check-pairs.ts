@@ -28,6 +28,10 @@ export const PAIRS: Pair[] = [
     note: "Treasury daily par yield curve against FRED DGS2 (Federal Reserve H.15). Both trace back to Treasury.",
   },
   {
+    a: "ust:nominal/3_mo", b: "fred:DGS3MO", tol: { abs: 0.02 }, origin: "shared",
+    note: "Treasury daily par yield curve against FRED DGS3MO (Federal Reserve H.15). Both trace back to Treasury.",
+  },
+  {
     a: "ust:real/10_yr", b: "fred:DFII10", tol: { abs: 0.02 }, origin: "shared",
     note: "Treasury daily real yield curve against FRED DFII10 (Federal Reserve H.15). Both trace back to Treasury.",
   },

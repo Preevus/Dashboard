@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { priceFromYield, yieldFromPrice } from "@/lib/bond";
 import { applyMeasure } from "@/lib/transform";
 import { compareSeries } from "@/lib/verify";
-import { backtest, cashRateForDates, compoundAnnualReturn, dcf, discountFactors, equity, frontier, maxDrawdown, mean, priceOffCurve, regression, riskParity, stats, TRADING_DAYS, varCvar, covMatrix, projectCapped } from "@/lib/analytics";
+import { backtest, cashRateForDates, compoundAnnualReturn, dcf, discountFactors, equity, frontier, maxDrawdown, mean, portfolioReturns, priceOffCurve, regression, riskParity, stats, TRADING_DAYS, varCvar, covMatrix, projectCapped } from "@/lib/analytics";
 import { composite, scoreIndicator } from "@/lib/consumer";
 import { eodhdBars, finimpulseTargets } from "@/lib/transform";
 import { parseRef } from "@/lib/refs-client";
@@ -80,10 +80,30 @@ describe("portfolio maths", () => {
       { date: "2026-01-08", value: 4.6 },
       { date: "2026-01-09", value: 4.8 },
     ];
-    expect(cashRateForDates(dates, pts)).toEqual({ rate: 0.045, covered: true, from: "2026-01-02", to: "2026-01-09" });
+    expect(cashRateForDates(dates, pts)).toEqual({ rate: 0.045, covered: true, from: "2026-01-05", to: "2026-01-09" });
     expect(cashRateForDates(["2024-12-01", ...dates], pts)).toMatchObject({ rate: 0, covered: false });
     expect(cashRateForDates([...dates, "2026-01-20"], pts)).toMatchObject({ rate: 0, covered: false });
-    expect(cashRateForDates(dates, [])).toMatchObject({ rate: 0, covered: false });
+    expect(cashRateForDates(dates, [])).toEqual({ rate: 0, covered: false, from: null, to: null });
+    // Four of five dates is exactly 80%. Three of five is under it.
+    expect(cashRateForDates(dates, pts.slice(0, 4))).toEqual({ rate: 0, covered: false, from: "2026-01-05", to: "2026-01-08" });
+  });
+  it("still uses the cash rate in January, when last year's Treasury file misses the first weeks of prices", () => {
+    const days = (from: string, to: string) => { const out: string[] = []; for (let t = Date.parse(from); t <= Date.parse(to); t += 86_400_000) if (new Date(t).getUTCDay() % 6) out.push(new Date(t).toISOString().slice(0, 10)); return out; };
+    const c = cashRateForDates(days("2025-12-01", "2027-01-05"), days("2026-01-02", "2027-01-04").map((date) => ({ date, value: 4 })));
+    expect(c).toMatchObject({ covered: true, from: "2026-01-02", to: "2027-01-04" });
+    expect(c.rate).toBeCloseTo(0.04, 12);
+  });
+  it("keeps a total loss at zero on every later day", () => {
+    const r = backtest([[0.01, 0.01], [-1, -1], [0.1, 0.1]], [0.5, 0.5], 21);
+    expect(r).toEqual([0.01, -1, 0]);
+    expect(equity(r)).toEqual([1, 1.01, 0, 0]);
+    expect(stats(r)).toMatchObject({ annualReturn: -1, maxDrawdown: -1 });
+    expect(Object.values(stats(r)).every((v) => v === null || Number.isFinite(v))).toBe(true);
+    expect(backtest([[-1, 0], [0, 0.1]], [0.5, 0.5], 0)).toEqual([-0.5, 0.1]);
+  });
+  it("puts portfolios on the frontier's own basis", () => {
+    const f = frontier(rows, 1, 0.04);
+    for (const p of [f.points[0], f.points.at(-1)!]) { const d = portfolioReturns(rows, p.w); expect(mean(d) * TRADING_DAYS).toBeCloseTo(p.ret, 10); expect(stats(d).annualVol).toBeCloseTo(p.vol, 10); }
   });
 });
 

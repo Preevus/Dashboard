@@ -48,20 +48,14 @@ export function compoundAnnualReturn(returns: number[]): number {
 
 export interface CashRate { rate: number; covered: boolean; from: string | null; to: string | null }
 
-/** Average 3 month Treasury yield (converted from % to a fraction) over the given dates. Returns 0% and covered: false if the series does not cover the dates. */
+/** Average yield (converted from % to a fraction) on the given dates. from and to are the dates used. Below 80% of the dates it returns 0% and covered: false. */
 export function cashRateForDates(dates: string[], points: { date: string; value: number }[]): CashRate {
-  if (!dates.length || !points.length) return { rate: 0, covered: false, from: points[0]?.date ?? null, to: points.at(-1)?.date ?? null };
-  const sorted = [...points].filter((p) => Number.isFinite(p.value)).sort((a, b) => a.date.localeCompare(b.date));
-  if (!sorted.length) return { rate: 0, covered: false, from: null, to: null };
-  const from = sorted[0].date, to = sorted.at(-1)!.date;
-  const start = dates[0], end = dates[dates.length - 1];
-  const gapDays = (a: string, b: string) => (Date.parse(a) - Date.parse(b)) / 86_400_000;
-  // Allow up to 7 calendar days at either end for weekends, bond market holidays and publication lag.
-  if (gapDays(from, start) > 7 || gapDays(end, to) > 7) return { rate: 0, covered: false, from, to };
   const want = new Set(dates);
-  const matched = sorted.filter((p) => want.has(p.date)).map((p) => p.value);
-  if (!matched.length || matched.length < dates.length * 0.8) return { rate: 0, covered: false, from, to };
-  return { rate: mean(matched) / 100, covered: true, from, to };
+  const used = points.filter((p) => Number.isFinite(p.value) && want.has(p.date)).sort((a, b) => a.date.localeCompare(b.date));
+  const from = used[0]?.date ?? null, to = used.at(-1)?.date ?? null;
+  // The Treasury series starts in January of last year, so each January it misses the first few weeks of prices.
+  if (!used.length || used.length < dates.length * 0.8) return { rate: 0, covered: false, from, to };
+  return { rate: mean(used.map((p) => p.value)) / 100, covered: true, from, to };
 }
 
 export interface Stats { annualReturn: number; annualVol: number; sharpe: number | null; maxDrawdown: number; var95: number; cvar95: number; observations: number }
@@ -131,12 +125,14 @@ export function riskParity(rows: number[][], iters = 500): number[] | null {
   return w.map((x) => x / total);
 }
 
-/** Daily portfolio returns with weights drifting between rebalances. rebalance = trading days, 0 = buy and hold. */
+/** Daily portfolio returns with weights drifting between rebalances. rebalance = trading days, 0 = buy and hold. After a total loss every later day is 0. */
 export function backtest(rows: number[][], target: number[], rebalance = 21): number[] {
-  let w = [...target];
+  let w = [...target], lost = false;
   return rows.map((r, t) => {
+    if (lost) return 0;
     if (rebalance > 0 && t > 0 && t % rebalance === 0) w = [...target];
     const port = dot(w, r);
+    if (1 + port < 1e-12) { lost = true; return -1; }
     w = w.map((x, i) => (x * (1 + r[i])) / (1 + port));
     return port;
   });
