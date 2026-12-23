@@ -83,6 +83,13 @@ export async function retryImf(ask: () => Promise<Response>, waitMs = 1500): Pro
   return r;
 }
 
+/** Ask again when a source answers with a server error. The BEA refuses about one request in three this way and answers the next. */
+export async function retryServerError(ask: () => Promise<Response>, tries = 4, waitMs = 700): Promise<Response> {
+  let r = await ask();
+  for (let i = 1; i < tries && r.status >= 500; i++) { await new Promise((f) => setTimeout(f, waitMs * i)); r = await ask(); }
+  return r;
+}
+
 export async function upstream(url: string, init: RequestInit = {}, timeoutMs = 20000): Promise<Response> {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), timeoutMs);

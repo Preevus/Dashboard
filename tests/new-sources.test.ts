@@ -12,7 +12,7 @@ import { snapshot } from "@/lib/audit";
 import { proxyFetch } from "@/lib/client-fetch";
 import { eiaSeries } from "@/lib/eia";
 import { redact, redactDeep } from "@/lib/scrub";
-import { inferFrequency, upstream, type Series } from "@/lib/series";
+import { inferFrequency, retryServerError, upstream, type Series } from "@/lib/series";
 import { loadChecked } from "@/lib/verify-client";
 
 let calls: { url: string; headers: Record<string, string> }[] = [];
@@ -174,5 +174,12 @@ describe("keys and checks", () => {
     await expect(resolveRef("abs:CPI/1.10001.10.50.Q")).rejects.toMatchObject({ code: "abs_offline", message: expect.stringContaining("8am AEST on 4 January 2027") });
     vi.stubGlobal("fetch", vi.fn((_u: unknown, o: RequestInit) => new Promise((_r, no) => o.signal!.addEventListener("abort", () => no(new DOMException("aborted", "AbortError"))))));
     await expect(upstream("https://a.b/c", {}, 20)).rejects.toMatchObject({ code: "upstream_timeout" });
+  });
+  it("asks the BEA again after a server error, and stops after four tries", async () => {
+    let n = 0;
+    const ask = (bad: number) => async () => new Response(null, { status: ++n <= bad ? 503 : 200 });
+    expect([(await retryServerError(ask(2), 4, 1)).status, n]).toEqual([200, 3]);
+    n = 0; expect([(await retryServerError(ask(9), 4, 1)).status, n]).toEqual([503, 4]);
+    n = 0; expect((await retryServerError(async () => { n++; return new Response(null, { status: 429 }); }, 4, 1)).status).toBe(429); expect(n).toBe(1);
   });
 });
